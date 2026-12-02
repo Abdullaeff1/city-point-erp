@@ -911,9 +911,16 @@ class PayableCreateView(FinancePortalMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        ctx["suppliers"] = Party.objects.filter(status=PartyStatus.ACTIVE).order_by(
-            "legal_name"
-        )[:500]
+        from django.db.models import Q
+
+        ctx["suppliers"] = (
+            Party.objects.filter(
+                Q(status=PartyStatus.ACTIVE)
+                | Q(purchase_orders__lines__received_qty__gt=0)
+            )
+            .distinct()
+            .order_by("legal_name")[:500]
+        )
         ctx["po_lines"] = (
             POLine.objects.select_related("po", "po__supplier_party")
             .filter(received_qty__gt=0)
@@ -1019,6 +1026,9 @@ class PayableDetailView(FinancePortalMixin, TemplateView):
                 "supplier_payments": inv.payments.select_related("journal_entry").all(),
                 "pending_supplier_payment": pending_pay,
                 "approved_awaiting_settle": approved_awaiting,
+                "commitment_pay_headroom": SupplierInvoiceService.commitment_payment_headroom(
+                    inv
+                ),
             }
         )
         return ctx
@@ -1058,6 +1068,28 @@ class PayableDetailView(FinancePortalMixin, TemplateView):
                     reference=request.POST.get("reference") or "",
                 )
                 messages.success(request, _("Podratçı ödəniş sorğusu rəhbərliyə göndərildi."))
+            elif action == "settle_under_commitment":
+                raw_date = (request.POST.get("paid_at") or "").strip()
+                paid_at = date.fromisoformat(raw_date) if raw_date else timezone.localdate()
+                pay = SupplierInvoiceService.settle_under_commitment(
+                    inv,
+                    amount=request.POST.get("amount") or 0,
+                    actor=request.user,
+                    method=request.POST.get("method") or "bank",
+                    reference=request.POST.get("reference") or "",
+                    paid_at=paid_at,
+                )
+                messages.success(
+                    request,
+                    _(
+                        "Öhdəlik üzrə ödəniş qeydə alındı: %(amt)s · ref %(ref)s · JE %(je)s."
+                    )
+                    % {
+                        "amt": pay.amount,
+                        "ref": pay.reference or "—",
+                        "je": pay.journal_entry.code if pay.journal_entry_id else "—",
+                    },
+                )
             elif action == "settle_pay":
                 req = get_object_or_404(
                     ApprovalRequest,

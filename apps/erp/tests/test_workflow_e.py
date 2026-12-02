@@ -291,8 +291,8 @@ class WorkflowEProcurementTests(TestCase):
         bus.clear_handlers()
         register_default_handlers()
 
-    def test_d_unpriced_pr_escalates_not_local_qty(self):
-        """Without PR unit prices, FM cannot locally approve (qty is not AZN)."""
+    def test_d_unpriced_pr_no_local_process_approve(self):
+        """New rule: process approve_pr is retired; WO PR stays submitted for RFQ."""
         pr = ProcurementService.create_pr_for_work_order(
             self.wo, actor=self.fm, description="unpriced", qty="4", sku=self.sku
         )
@@ -300,46 +300,22 @@ class WorkflowEProcurementTests(TestCase):
             ProcurementService.approve_pr(pr, actor=self.fm)
         pr.refresh_from_db()
         self.assertEqual(pr.status, PRStatus.SUBMITTED)
-        req = ApprovalRequest.objects.get(
-            workflow_code="procurement.pr",
-            status=ApprovalStatus.PENDING,
-            entity_id=pr.pk,
+        self.assertFalse(
+            ApprovalRequest.objects.filter(
+                workflow_code="procurement.pr",
+                status=ApprovalStatus.PENDING,
+                entity_id=pr.pk,
+            ).exists()
         )
-        self.assertEqual(req.payload.get("escalation_reason"), "amount_unknown")
-        self.assertEqual(req.payload.get("amount"), "")
+        rfq = ProcurementService.create_rfq_from_pr(pr, actor=self.fm)
+        self.assertTrue(rfq.code.startswith("RFQ-"))
 
-    def test_e_hub_shows_amount_unknown_not_qty_as_azn(self):
-        pr = ProcurementService.create_pr_for_work_order(
-            self.wo, actor=self.fm, description="hub-amt", qty="6", sku=self.sku
-        )
-        with self.assertRaises(DomainError):
-            ProcurementService.approve_pr(pr, actor=self.fm)
-        req = ApprovalRequest.objects.get(
-            workflow_code="procurement.pr",
-            status=ApprovalStatus.PENDING,
-            entity_id=pr.pk,
-        )
-        self.assertEqual(req.payload.get("amount"), "")
-        self.assertEqual(req.payload.get("currency"), "")
-
-        PurchaseApprovalLimit.objects.filter(role=Role.SERVICE_DESK).delete()
-        pr_miss = ProcurementService.create_pr_for_work_order(
-            self.wo, actor=self.fm, description="miss", qty="1", sku=self.sku
-        )
-        with self.assertRaises(DomainError):
-            ProcurementService.approve_pr(pr_miss, actor=self.fm)
-        miss_req = ApprovalRequest.objects.get(
-            workflow_code="procurement.pr",
-            status=ApprovalStatus.PENDING,
-            entity_id=pr_miss.pk,
-        )
-        # Still amount_unknown at PR stage (no price); limit_missing applies once money exists.
-        self.assertEqual(miss_req.payload.get("escalation_reason"), "amount_unknown")
-
+    def test_e_hub_primary_queue_is_satinalma_tesdiqleri(self):
         self.client.force_login(self.mgmt)
-        hub = self.client.get(reverse("erp:approvals"))
-        self.assertContains(hub, "Məbləğ müəyyən edilməyib")
-        self.assertNotContains(hub, "6 AZN")
+        hub = self.client.get(reverse("erp:dashboard"))
+        self.assertContains(hub, "Satınalma təsdiqləri")
+        approvals = self.client.get(reverse("erp:approvals"))
+        self.assertContains(approvals, "Satınalma təsdiqləri")
 
     def test_f_manual_blocked_for_fm_even_below_limit(self):
         pr = ProcurementService.create_manual_pr(
@@ -360,48 +336,34 @@ class WorkflowEProcurementTests(TestCase):
             ).exists()
         )
 
-    def test_g_management_hub_approve_enables_po_reject_blocks(self):
+    def test_g_direct_po_retired_and_reject_blocks_rfq(self):
         from apps.parties.models import Party, PartyRole, PartyRoleCode
+        from apps.workflows.services import ApprovalService
 
         pr = ProcurementService.create_pr_for_work_order(
             self.wo, actor=self.fm, description="esc", qty="20", sku=self.sku
         )
-        with self.assertRaises(DomainError):
-            ProcurementService.approve_pr(pr, actor=self.fm)
-        req = ApprovalRequest.objects.get(
-            workflow_code="procurement.pr", status=ApprovalStatus.PENDING, entity_id=pr.pk
-        )
-
-        self.client.force_login(self.mgmt)
-        hub = self.client.get(reverse("erp:approvals"))
-        self.assertContains(hub, "Satınalma")
-        self.assertContains(hub, pr.code)
-        self.assertContains(hub, "Məbləğ müəyyən edilməyib")
-        resp = self.client.post(
-            reverse("erp:approvals"),
-            {"action": "approve", "approval_id": req.pk, "comment": "capex ok"},
-        )
-        self.assertEqual(resp.status_code, 302)
-        pr.refresh_from_db()
-        self.assertEqual(pr.status, PRStatus.APPROVED)
-        req.refresh_from_db()
-        self.assertEqual(req.status, ApprovalStatus.APPROVED)
-
         supplier = Party.objects.create(legal_name="WE Supplier")
         PartyRole.objects.get_or_create(party=supplier, role=PartyRoleCode.SUPPLIER)
-        po = ProcurementService.create_po_from_pr(pr, supplier_party=supplier, actor=self.fm)
-        self.assertIsNotNone(po.pk)
+        with self.assertRaises(DomainError):
+            ProcurementService.create_po_from_pr(pr, supplier_party=supplier, actor=self.fm)
+        rfq = ProcurementService.create_rfq_from_pr(pr, actor=self.fm)
+        self.assertIsNotNone(rfq.pk)
 
         pr_rej = ProcurementService.create_pr_for_work_order(
             self.wo, actor=self.fm, description="rej", qty="30", sku=self.sku
         )
-        with self.assertRaises(DomainError):
-            ProcurementService.approve_pr(pr_rej, actor=self.fm)
-        req_rej = ApprovalRequest.objects.get(
+        req_rej = ApprovalService.request(
             workflow_code="procurement.pr",
-            status=ApprovalStatus.PENDING,
-            entity_id=pr_rej.pk,
+            requested_by=self.fm,
+            entity=pr_rej,
+            payload={
+                "pr_id": pr_rej.pk,
+                "code": pr_rej.code,
+                "decision_scope": "process_only",
+            },
         )
+        self.client.force_login(self.mgmt)
         self.client.post(
             reverse("erp:approvals"),
             {"action": "reject", "approval_id": req_rej.pk, "comment": "büdcə yox"},
@@ -409,11 +371,13 @@ class WorkflowEProcurementTests(TestCase):
         pr_rej.refresh_from_db()
         self.assertEqual(pr_rej.status, PRStatus.REJECTED)
         with self.assertRaises(DomainError):
+            ProcurementService.create_rfq_from_pr(pr_rej, actor=self.fm)
+        with self.assertRaises(DomainError):
             ProcurementService.create_po_from_pr(
                 pr_rej, supplier_party=supplier, actor=self.fm
             )
 
-    def test_unusable_amount_escalates_not_local_zero(self):
+    def test_unusable_amount_approve_pr_retired(self):
         pr = PurchaseRequest.objects.create(
             code="PR-WE-EMPTY",
             title="Empty lines",
@@ -428,31 +392,49 @@ class WorkflowEProcurementTests(TestCase):
         pending = ApprovalRequest.objects.filter(
             workflow_code="procurement.pr", status=ApprovalStatus.PENDING, entity_id=pr.pk
         )
-        self.assertEqual(pending.count(), 1)
-        self.assertEqual(pending.get().payload.get("escalation_reason"), "empty_request")
+        self.assertEqual(pending.count(), 0)
 
     def test_hub_counts_include_procurement_and_docs(self):
         from apps.erp.management_hub import build_management_hub
+        from apps.workflows.services import ApprovalService
 
         pr = ProcurementService.create_pr_for_work_order(
             self.wo, actor=self.fm, description="hub", qty="9", sku=self.sku
         )
-        with self.assertRaises(DomainError):
-            ProcurementService.approve_pr(pr, actor=self.fm)
+        ApprovalService.request(
+            workflow_code="procurement.commitment",
+            requested_by=self.fm,
+            entity=pr,
+            payload={
+                "pr_id": pr.pk,
+                "code": pr.code,
+                "amount": "100.00",
+                "currency": "AZN",
+                "decision_scope": "process_and_amount",
+                "amount_basis": "rfq_quote_lines_gross",
+                "fingerprint": "hub-test-fp",
+                "unit_price": "10.00",
+            },
+        )
         hub = build_management_hub(self.mgmt)
         self.assertGreaterEqual(hub["pending_procurement"], 1)
         self.assertGreaterEqual(hub["pending_total"], hub["pending_procurement"])
 
     def test_repeated_decision_post_is_safe(self):
+        from apps.workflows.services import ApprovalService
+
         pr = ProcurementService.create_pr_for_work_order(
             self.wo, actor=self.fm, description="stale", qty="11", sku=self.sku
         )
-        with self.assertRaises(DomainError):
-            ProcurementService.approve_pr(pr, actor=self.fm)
-        req = ApprovalRequest.objects.get(
+        req = ApprovalService.request(
             workflow_code="procurement.pr",
-            status=ApprovalStatus.PENDING,
-            entity_id=pr.pk,
+            requested_by=self.fm,
+            entity=pr,
+            payload={
+                "pr_id": pr.pk,
+                "code": pr.code,
+                "decision_scope": "process_only",
+            },
         )
         self.client.force_login(self.mgmt)
         url = reverse("erp:approvals")
@@ -460,13 +442,13 @@ class WorkflowEProcurementTests(TestCase):
         self.assertEqual(r1.status_code, 302)
         pr.refresh_from_db()
         self.assertEqual(pr.status, PRStatus.APPROVED)
-        # Stale tab: second POST looks up PENDING only → 404, source stays approved.
         r2 = self.client.post(url, {"action": "reject", "approval_id": req.pk})
         self.assertEqual(r2.status_code, 404)
         pr.refresh_from_db()
         self.assertEqual(pr.status, PRStatus.APPROVED)
         req.refresh_from_db()
         self.assertEqual(req.status, ApprovalStatus.APPROVED)
+
 
 
 class WorkflowEConcurrencyTests(TransactionTestCase):
@@ -506,15 +488,20 @@ class WorkflowEConcurrencyTests(TransactionTestCase):
             role=Role.SERVICE_DESK,
             defaults={"max_amount": Decimal("1"), "is_active": True},
         )
+        from apps.workflows.services import ApprovalService
+
         self.pr = ProcurementService.create_pr_for_work_order(
             self.wo, actor=self.fm, description="race", qty="10", sku=self.sku
         )
-        with self.assertRaises(DomainError):
-            ProcurementService.approve_pr(self.pr, actor=self.fm)
-        self.req = ApprovalRequest.objects.get(
+        self.req = ApprovalService.request(
             workflow_code="procurement.pr",
-            status=ApprovalStatus.PENDING,
-            entity_id=self.pr.pk,
+            requested_by=self.fm,
+            entity=self.pr,
+            payload={
+                "pr_id": self.pr.pk,
+                "code": self.pr.code,
+                "decision_scope": "process_only",
+            },
         )
 
     def tearDown(self):

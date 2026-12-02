@@ -117,11 +117,19 @@ class Phase13ManagementReportsTests(TestCase):
         )
         self.wh1 = Warehouse.objects.create(code="P13-W1", name="W1")
         self.wh2 = Warehouse.objects.create(code="P13-W2", name="W2")
+        from apps.warehouse.models import SKUWarehouse
+
         self.sku_pcs = SKU.objects.create(
             code="P13-PCS", name="Bolt", unit="ədəd", reorder_level=Decimal("10")
         )
         self.sku_l = SKU.objects.create(
             code="P13-L", name="Oil", unit="litr", reorder_level=Decimal("5")
+        )
+        SKUWarehouse.objects.create(
+            sku=self.sku_pcs, warehouse=self.wh1, reorder_level=Decimal("10")
+        )
+        SKUWarehouse.objects.create(
+            sku=self.sku_l, warehouse=self.wh2, reorder_level=Decimal("5")
         )
         Stock.objects.create(
             sku=self.sku_pcs, warehouse=self.wh1, quantity=Decimal("3"), reserved_quantity=Decimal("1")

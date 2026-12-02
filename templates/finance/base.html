@@ -55,6 +55,7 @@
   <main class="cp-main">
     <header class="cp-header">
       <div>
+        {% include "partials/cp_portal_back.html" %}
         <p class="cp-meta">CITY POINT · {% translate "Maliyyə" %}</p>
         <h1 class="cp-title">{% block heading %}{% endblock %}</h1>
       </div>
@@ -70,7 +71,7 @@
       {% endif %}
       {% if request.resolver_match.url_name != 'home' %}
       <p class="cp-meta mb-3" style="margin-top:-8px;">
-        <a href="{% url 'finance:home' %}">← {% translate "Əsas" %}</a>{% block back_trail %}{% endblock %}
+        <a href="{% url 'finance:home' %}">{% translate "Maliyyə əsas səhifəsinə keç" %}</a>{% block back_trail %}{% endblock %}
       </p>
       {% endif %}
       {% block content %}{% endblock %}

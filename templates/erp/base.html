@@ -208,6 +208,7 @@
       </button>
       {% endif %}
       <div class="min-0" style="flex:1;">
+        {% include "partials/cp_portal_back.html" %}
         <p class="cp-meta">CITY POINT · {% if user.role == 'sales' %}{% translate "Satış / CRM" %}{% elif user.role == 'management' %}{% translate "Rəhbərlik" %}{% else %}{% translate "Business Center" %}{% endif %}</p>
         <h1 class="cp-title">{% block heading %}{% endblock %}{% block heading_count %}{% endblock %}</h1>
       </div>
@@ -253,11 +254,11 @@
       {% if user.role == "reception" and url_name != 'reception' or user.role == "service_desk" and url_name != 'supply_dashboard' or user.role != "reception" and user.role != "service_desk" and user.role != "management" and url_name != 'dashboard' %}
       <p class="cp-meta mb-3" style="margin-top:-8px;">
         {% if user.role == "reception" %}
-        <a href="{% url 'erp:reception' %}">← {% translate "Qəbul" %}</a>
+        <a href="{% url 'erp:reception' %}">{% translate "Qəbul şöbəsinə keç" %}</a>
         {% elif user.role == "service_desk" %}
-        <a href="{% url 'erp:supply_dashboard' %}">← {% translate "Təchizat şöbəsi" %}</a>
+        <a href="{% url 'erp:supply_dashboard' %}">{% translate "Təchizat şöbəsinə keç" %}</a>
         {% else %}
-        <a href="{% url 'erp:dashboard' %}">← {% if user.role == "sales" %}{% translate "Satış paneli" %}{% else %}{% translate "İdarə paneli" %}{% endif %}</a>
+        <a href="{% url 'erp:dashboard' %}">{% if user.role == "sales" %}{% translate "Satış panelinə keç" %}{% else %}{% translate "İdarə panelinə keç" %}{% endif %}</a>
         {% endif %}
         {% block back_trail %}{% endblock %}
       </p>

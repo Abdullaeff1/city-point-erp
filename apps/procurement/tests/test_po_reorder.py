@@ -246,7 +246,8 @@ class POReorderAcceptanceTests(TestCase):
         )
         approve_pr_via_management(new_pr, actor=self.admin, mgmt=self.mgmt)
 
-        # Köhnə PR öhdəliyi bu yeni PR üçün uyğun gəlmir — qiymətli buraxılış bloklanır
+        # Təkrar alış PR-i də RFQ → təklif → mükafat → Management öhdəlik təsdiqi mərhələsindən keçməlidir;
+        # birbaşa PO yaratmaq bloklanır
         po_before = PurchaseOrder.objects.count()
         with self.assertRaises(DomainError):
             ProcurementService.create_po_from_pr(
@@ -257,13 +258,14 @@ class POReorderAcceptanceTests(TestCase):
             )
         self.assertEqual(PurchaseOrder.objects.count(), po_before)
 
-        # Yeni Management öhdəlik təsdiqindən sonra bir SENT PO
-        approve_pending_commitment(new_pr, mgmt=self.mgmt)
-        new_po = ProcurementService.create_po_from_pr(
+        snap_prices = ProcurementService.reorder_line_unit_prices(new_pr)
+        new_po = issue_priced_po(
             new_pr,
-            supplier_party=self.sup,
+            supplier=self.sup,
+            unit_price="2.50",
+            line_unit_prices=snap_prices,
             actor=self.head,
-            line_unit_prices=ProcurementService.reorder_line_unit_prices(new_pr),
+            mgmt=self.mgmt,
         )
         self.assertEqual(new_po.status, POStatus.SENT)
         self.assertEqual(new_po.source_po_id, source.pk)

@@ -26,12 +26,19 @@ def refresh_cost_totals(wo) -> None:
 
 
 def sync_procurement_cost(wo) -> None:
-    """Mirror priced purchase-order lines onto the work-order material sheet."""
+    """Mirror priced purchase-order lines onto the work-order material sheet.
+
+    Fulfilment-linked PR lines replenish warehouse stock for later WO issue;
+    their cost is recorded on warehouse handover only (avoids double-count).
+    """
     from apps.procurement.models import POLine
 
-    lines = POLine.objects.filter(po__pr__work_order=wo).select_related("po")
+    lines = POLine.objects.filter(po__pr__work_order=wo).select_related("po", "pr_line")
     seen = []
     for line in lines:
+        if line.pr_line_id and line.pr_line.fulfilment_material_line_id:
+            WorkOrderCostLine.objects.filter(po_line=line).delete()
+            continue
         if not line.unit_price or line.unit_price <= 0:
             WorkOrderCostLine.objects.filter(po_line=line).delete()
             continue

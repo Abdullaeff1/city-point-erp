@@ -359,8 +359,14 @@ def build_warehouse_report(params: dict) -> dict:
     """On-hand / reserved / available by warehouse×SKU; low-stock; issues by unit (no mixed sum)."""
     from apps.procurement.models import PurchaseOrder, PurchaseRequest
     from apps.warehouse.models import Stock, StockMovement, StockMovementType
+    from apps.warehouse.models import SKUWarehouse
+    from apps.warehouse.services import is_low_stock, low_stock_alerts
 
     stocks = list(Stock.objects.select_related("sku", "warehouse").all())
+    reorder_map = {
+        (link.sku_id, link.warehouse_id): link.reorder_level
+        for link in SKUWarehouse.objects.all()
+    }
     low = []
     by_unit: dict[str, dict] = {}
     lines = []
@@ -369,7 +375,7 @@ def build_warehouse_report(params: dict) -> dict:
         on_hand = st.quantity or Decimal("0")
         reserved = st.reserved_quantity or Decimal("0")
         available = st.available_quantity
-        reorder = st.sku.reorder_level or Decimal("0")
+        reorder = reorder_map.get((st.sku_id, st.warehouse_id), Decimal("0"))
         row = {
             "warehouse": st.warehouse.code,
             "sku": st.sku.code,
@@ -378,7 +384,7 @@ def build_warehouse_report(params: dict) -> dict:
             "reserved": reserved,
             "available": available,
             "reorder_level": reorder,
-            "is_low": on_hand <= reorder,
+            "is_low": is_low_stock(quantity=on_hand, reorder_level=reorder),
         }
         lines.append(row)
         bucket = by_unit.setdefault(
@@ -397,6 +403,35 @@ def build_warehouse_report(params: dict) -> dict:
         if row["is_low"]:
             low.append(row)
             bucket["low_lines"] += 1
+
+    # Linked warehouses with no Stock row still alert when min > 0 and qty 0.
+    for alert in low_stock_alerts():
+        key = (alert["warehouse"].code, alert["sku"].code)
+        if any(r["warehouse"] == key[0] and r["sku"] == key[1] for r in low):
+            continue
+        unit = (alert["sku"].unit or "pcs").strip() or "pcs"
+        row = {
+            "warehouse": alert["warehouse"].code,
+            "sku": alert["sku"].code,
+            "unit": unit,
+            "on_hand": alert["quantity"],
+            "reserved": alert["reserved_quantity"],
+            "available": alert["available_quantity"],
+            "reorder_level": alert["reorder_level"],
+            "is_low": True,
+        }
+        low.append(row)
+        bucket = by_unit.setdefault(
+            unit,
+            {
+                "unit": unit,
+                "on_hand": Decimal("0"),
+                "reserved": Decimal("0"),
+                "available": Decimal("0"),
+                "low_lines": 0,
+            },
+        )
+        bucket["low_lines"] += 1
 
     issues = StockMovement.objects.filter(
         movement_type=StockMovementType.ISSUE,
@@ -430,7 +465,7 @@ def build_warehouse_report(params: dict) -> dict:
     return {
         "tab": "warehouse",
         "as_of": params["date_to"],
-        "rule": "Low-stock = on_hand ≤ SKU.reorder_level (anbar×SKU); vahidlər qarışdırılmır",
+        "rule": "Low-stock = bağlı anbar × SKU: minimum > 0 və fiziki qalıq ≤ minimum; vahidlər qarışdırılmır",
         "low_stock_count": len(low),
         "low_stock": low[:40],
         "stock_lines": lines[:100],

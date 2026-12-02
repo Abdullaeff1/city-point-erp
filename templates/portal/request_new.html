@@ -1,9 +1,7 @@
 {% extends "portal/base.html" %}
 {% load i18n static %}
 {% block heading %}{% if card_order_intent %}{% translate "Yeni əməkdaş — kart sifarişi" %}{% else %}{% translate "Yeni müraciət" %}{% endif %}{% endblock %}
-{% block back_trail %}
- · <a href="{% url 'portal:requests_active' %}">{% translate "Müraciətlər" %}</a>
-{% endblock %}
+{% block back_trail %}{% endblock %}
 {% block content %}
 <div class="cp-card p-card-lg" style="max-width:520px;">
   {% if card_order_intent %}

@@ -2,7 +2,6 @@
 {% load i18n %}
 {% block heading %}{{ ticket.code }}{% endblock %}
 {% block back_trail %}
- · <a href="{% url 'security:tickets' %}">{% translate "Ticketlər" %}</a>
  · {{ ticket.subcategory.name|default:ticket.category }}
 {% endblock %}
 {% block content %}

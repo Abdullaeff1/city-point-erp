@@ -99,9 +99,9 @@ def build_management_hub(user) -> dict:
     pending_offers = pending.filter(workflow_code="crm.offer.send").count()
     pending_payments = pending.filter(workflow_code="finance.payment").count()
     pending_ap_payments = pending.filter(workflow_code=WF_SUPPLIER_PAYMENT).count()
-    pending_procurement = pending.filter(
-        workflow_code__in=("procurement.pr", "procurement.commitment")
-    ).count()
+    pending_pr_process = pending.filter(workflow_code="procurement.pr").count()
+    pending_pr_commitment = pending.filter(workflow_code="procurement.commitment").count()
+    pending_procurement = pending_pr_process + pending_pr_commitment
     pending_documents = pending.filter(workflow_code="document.approve").count()
     pending_total = (
         pending_offers
@@ -141,12 +141,17 @@ def build_management_hub(user) -> dict:
             "meta": "",
         },
         {
-            "key": "procurement",
-            "title": _("Satınalma / öhdəlik"),
-            "count": pending_procurement,
-            "url": f"{approvals_url}?workflow=procurement",
+            "key": "procurement_approvals",
+            "title": _("Satınalma təsdiqləri"),
+            "count": pending_pr_commitment,
+            "url": f"{approvals_url}?workflow=procurement.commitment",
             "action": _("Təsdiq / rədd"),
-            "meta": "",
+            "meta": (
+                _("Qiymətli alış")
+                if not pending_pr_process
+                else _("Qiymətli alış · tarixi PR proses: %(n)s")
+                % {"n": pending_pr_process}
+            ),
         },
         {
             "key": "ar_payments",

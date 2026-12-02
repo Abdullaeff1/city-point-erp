@@ -203,7 +203,7 @@ class Phase6NotifyLinkAcceptanceTests(TestCase):
             user=self.fm, event_key=f"warehouse.issue.confirm.{issue.pk}"
         )
         url = notification_target_url(note, None, self.fm, "erp")
-        self.assertEqual(url, reverse("erp:work_orders"))
+        self.assertEqual(url, reverse("erp:work_order_detail", kwargs={"code": wo.code}))
         self.client.force_login(self.fm)
         page = self.client.get(url)
         self.assertEqual(page.status_code, 200)

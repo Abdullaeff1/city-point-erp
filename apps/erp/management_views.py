@@ -72,6 +72,10 @@ class ApprovalsView(PermissionRequiredMixin, RoleRequiredMixin, TemplateView):
             wf_filter = (WF_DOCUMENT,)
         elif workflow == "procurement":
             wf_filter = (WF_PROCUREMENT_PR, WF_PROCUREMENT_COMMIT)
+        elif workflow == WF_PROCUREMENT_PR:
+            wf_filter = (WF_PROCUREMENT_PR,)
+        elif workflow == WF_PROCUREMENT_COMMIT:
+            wf_filter = (WF_PROCUREMENT_COMMIT,)
         elif workflow == "finance.payment":
             wf_filter = (WF_PAYMENT,)
         elif workflow == WF_SUPPLIER_PAYMENT:
@@ -112,13 +116,18 @@ class ApprovalsView(PermissionRequiredMixin, RoleRequiredMixin, TemplateView):
                 ).strip()
             elif req.workflow_code in {WF_PROCUREMENT_PR, WF_PROCUREMENT_COMMIT}:
                 is_commit = req.workflow_code == WF_PROCUREMENT_COMMIT
-                req.kind_label = _("Satınalma öhdəlik") if is_commit else _("Satınalma")
+                req.kind_label = (
+                    _("Satınalma təsdiqi") if is_commit else _("Tarixi PR proses")
+                )
                 pr_id = payload.get("pr_id") or req.entity_id
                 code = payload.get("code") or ""
                 amount_raw = payload.get("amount")
                 currency = (payload.get("currency") or "").strip()
                 reason = payload.get("escalation_reason") or ""
                 limit_amount = payload.get("limit_amount") or ""
+                requester = ""
+                if req.requested_by_id:
+                    requester = str(req.requested_by)
                 if code:
                     req.view_url = reverse("erp:procurement_pr_detail", kwargs={"code": code})
                 else:
@@ -147,7 +156,12 @@ class ApprovalsView(PermissionRequiredMixin, RoleRequiredMixin, TemplateView):
                     "over_limit_or_no_limit": _("limit / yoxdur"),
                     "currency_unsupported": _("valyuta dəstəklənmir"),
                 }.get(reason, reason)
-                if amount_raw not in (None, ""):
+                # Never show unknown process amount as "0 AZN".
+                if amount_raw not in (None, "") and str(amount_raw).strip() not in {
+                    "0",
+                    "0.0",
+                    "0.00",
+                }:
                     money = f"{amount_raw} {currency or 'AZN'}"
                     if limit_amount:
                         money = f"{money} (limit {limit_amount} AZN)"
@@ -157,8 +171,29 @@ class ApprovalsView(PermissionRequiredMixin, RoleRequiredMixin, TemplateView):
                         money = f"{money} · vergi: {payload.get('tax_basis')}"
                 else:
                     money = _("Məbləğ müəyyən edilməyib")
-                req.detail_bits = f"{code or pr_id} · {money}"
-                if reason_label:
+                bits = [code or str(pr_id)]
+                if payload.get("title"):
+                    bits.append(payload.get("title"))
+                if requester:
+                    bits.append(requester)
+                bits.append(money)
+                if is_commit and payload.get("supplier_name"):
+                    bits.append(payload.get("supplier_name"))
+                suppliers = payload.get("suppliers") or []
+                if is_commit and len(suppliers) > 1:
+                    shares = []
+                    for s in suppliers:
+                        shares.append(
+                            f"{s.get('supplier_name') or s.get('supplier_id')}: "
+                            f"{s.get('amount')} {s.get('currency') or currency or 'AZN'}"
+                        )
+                    bits.append(_("paylar") + " " + " | ".join(shares))
+                elif is_commit and payload.get("purchase_reason"):
+                    bits.append((payload.get("purchase_reason") or "")[:80])
+                if is_commit and payload.get("grants_payment_authority"):
+                    bits.append(_("ödəniş səlahiyyəti daxil"))
+                req.detail_bits = " · ".join(str(b) for b in bits if b)
+                if reason_label and not is_commit:
                     req.detail_bits = f"{req.detail_bits} · {reason_label}"
             elif req.workflow_code == WF_DOCUMENT:
                 req.kind_label = _("Sənəd")

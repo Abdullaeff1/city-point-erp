@@ -52,9 +52,70 @@ def _can_approve(user) -> bool:
     return user_has_permission(user, "procurement.approve")
 
 
+def _can_escalate_pr(user) -> bool:
+    """Supply may queue a PR for Management; Management decides on the hub."""
+    return _can_edit(user)
+
+
+def _pending_pr_process(pr: PurchaseRequest):
+    from django.contrib.contenttypes.models import ContentType
+
+    from apps.procurement.services import WF_PROCUREMENT_PR
+    from apps.workflows.models import ApprovalRequest, ApprovalStatus
+
+    ct = ContentType.objects.get_for_model(PurchaseRequest)
+    return list(
+        ApprovalRequest.objects.filter(
+            workflow_code=WF_PROCUREMENT_PR,
+            status=ApprovalStatus.PENDING,
+            entity_type=ct,
+            entity_id=pr.pk,
+        ).order_by("id")
+    )
+
+
+def _latest_pr_process_decision(pr: PurchaseRequest):
+    """Most recent decided process approval (for reject reason on supply UI)."""
+    from django.contrib.contenttypes.models import ContentType
+
+    from apps.procurement.services import WF_PROCUREMENT_PR
+    from apps.workflows.models import ApprovalRequest, ApprovalStatus
+
+    ct = ContentType.objects.get_for_model(PurchaseRequest)
+    return (
+        ApprovalRequest.objects.filter(
+            workflow_code=WF_PROCUREMENT_PR,
+            entity_type=ct,
+            entity_id=pr.pk,
+        )
+        .exclude(status=ApprovalStatus.PENDING)
+        .order_by("-decided_at", "-id")
+        .first()
+    )
+
+
+def _pr_ids_with_pending_process(pr_ids) -> set[int]:
+    from django.contrib.contenttypes.models import ContentType
+
+    from apps.procurement.services import WF_PROCUREMENT_PR
+    from apps.workflows.models import ApprovalRequest, ApprovalStatus
+
+    if not pr_ids:
+        return set()
+    ct = ContentType.objects.get_for_model(PurchaseRequest)
+    return set(
+        ApprovalRequest.objects.filter(
+            workflow_code=WF_PROCUREMENT_PR,
+            status=ApprovalStatus.PENDING,
+            entity_type=ct,
+            entity_id__in=pr_ids,
+        ).values_list("entity_id", flat=True)
+    )
+
+
 def _pr_allows_po(pr: PurchaseRequest) -> bool:
-    """Service allows PO/RFQ quote→PO while PR is approved or already ordered."""
-    return pr.status in {PRStatus.APPROVED, PRStatus.ORDERED}
+    """Priced/draft PO and RFQ while PR is submitted, approved, or ordered (not rejected)."""
+    return pr.status in {PRStatus.SUBMITTED, PRStatus.APPROVED, PRStatus.ORDERED}
 
 
 def _pending_commitments_for_pr(pr: PurchaseRequest):
@@ -80,58 +141,31 @@ class ProcurementListView(PermissionRequiredMixin, StaffRequiredMixin, TemplateV
     permission_denied_message = "Satınalmaya baxış icazəniz yoxdur."
 
     def get_context_data(self, **kwargs):
+        from apps.erp.procurement_desk import build_procurement_desk_context
+
         ctx = super().get_context_data(**kwargs)
         request = self.request
         q = (request.GET.get("q") or "").strip()
-        source = (request.GET.get("source") or "").strip()
-        status = (request.GET.get("status") or "").strip()
-        po_status = (request.GET.get("po_status") or "").strip()
-        # Legacy dashboard links used ?status=partial for POs — map known PO statuses.
-        if not po_status and status in {c.value for c in POStatus}:
-            po_status = status
-            if status not in {c.value for c in PRStatus}:
-                status = ""
-        pr_page = request.GET.get("pr_page") or "1"
-        po_page = request.GET.get("po_page") or "1"
-
-        pr_qs = PurchaseRequest.objects.select_related("work_order", "requested_by").prefetch_related(
-            "lines"
+        queue = (request.GET.get("queue") or "all").strip().lower()
+        pr_code = (request.GET.get("pr") or "").strip()
+        po_status = (request.GET.get("po_status") or "").strip().lower()
+        page = request.GET.get("page") or "1"
+        can_edit = _can_edit(request.user)
+        desk = build_procurement_desk_context(
+            q=q,
+            queue=queue,
+            pr_code=pr_code,
+            page=page,
+            can_edit=can_edit,
+            po_status=po_status,
         )
-        po_qs = (
-            PurchaseOrder.objects.select_related("supplier_party", "pr")
-            .prefetch_related("lines")
-            .order_by("-id")
-        )
-        pr_qs = pr_qs.order_by("-created_at", "-id")
-        if q:
-            pr_qs = pr_qs.filter(Q(code__icontains=q) | Q(title__icontains=q) | Q(notes__icontains=q))
-            po_qs = po_qs.filter(
-                Q(code__icontains=q)
-                | Q(supplier_party__legal_name__icontains=q)
-                | Q(pr__code__icontains=q)
-            )
-        if source in {c.value for c in PRSource}:
-            pr_qs = pr_qs.filter(source=source)
-        if status in {c.value for c in PRStatus}:
-            pr_qs = pr_qs.filter(status=status)
-        if po_status in {c.value for c in POStatus}:
-            po_qs = po_qs.filter(status=po_status)
-
+        ctx.update(desk)
         ctx.update(
             {
-                "q": q,
-                "source": source,
-                "status": status,
-                "po_status": po_status,
-                "prs_page": Paginator(pr_qs, PAGE_SIZE).get_page(pr_page),
-                "pos_page": Paginator(po_qs, PAGE_SIZE).get_page(po_page),
                 "warehouses": Warehouse.objects.order_by("code"),
                 "suppliers": ProcurementService.supplier_queryset().filter(status=PartyStatus.ACTIVE),
-                "skus": SKU.objects.order_by("code")[:300],
-                "can_edit_procurement": _can_edit(request.user),
+                "can_edit_procurement": can_edit,
                 "can_approve_procurement": _can_approve(request.user),
-                "pr_sources": PRSource.choices,
-                "pr_statuses": PRStatus.choices,
                 "submit_token": uuid.uuid4().hex,
             }
         )
@@ -150,22 +184,28 @@ class ProcurementListView(PermissionRequiredMixin, StaffRequiredMixin, TemplateV
 
         try:
             if action == "approve_pr":
-                require_permission(
-                    request.user, "procurement.approve", message=_("Satınalma təsdiqi icazəniz yoxdur.")
-                )
+                if not _can_escalate_pr(request.user):
+                    raise PermissionDenied(_("Satınalmanı Rəhbərliyə göndərmək icazəniz yoxdur."))
                 pr = get_object_or_404(PurchaseRequest, pk=request.POST.get("pr_id"))
-                ProcurementService.approve_pr(pr, actor=request.user)
-                messages.success(request, _("%(code)s təsdiqləndi") % {"code": pr.code})
+                try:
+                    ProcurementService.approve_pr(pr, actor=request.user)
+                except DomainError as exc:
+                    msg = str(exc)
+                    if "gözlənilir" in msg.lower() or "Management" in msg:
+                        messages.info(
+                            request,
+                            _("%(code)s Rəhbərlik növbəsinə göndərildi — %(detail)s")
+                            % {"code": pr.code, "detail": msg},
+                        )
+                    else:
+                        raise
+                else:
+                    messages.success(request, _("%(code)s təsdiqləndi") % {"code": pr.code})
             elif action == "create_po":
                 require_permission(
                     request.user, "procurement.edit", message=_("PO yaratmaq icazəniz yoxdur.")
                 )
-                pr = get_object_or_404(PurchaseRequest, pk=request.POST.get("pr_id"))
-                supplier = get_object_or_404(Party, pk=request.POST.get("supplier_party_id"))
-                po = ProcurementService.create_po_from_pr(
-                    pr, supplier_party=supplier, actor=request.user
-                )
-                messages.success(request, _("PO: %(code)s") % {"code": po.code})
+                raise DomainError(ProcurementService.DIRECT_PO_RETIRED_MSG)
             elif action == "set_line_price":
                 require_permission(
                     request.user,
@@ -287,12 +327,17 @@ class ProcurementPRCreateView(PermissionRequiredMixin, StaffRequiredMixin, Templ
         for i in range(12):
             desc = request.POST.get(f"line_description_{i}", "")
             qty = request.POST.get(f"line_qty_{i}", "")
-            unit = request.POST.get(f"line_unit_{i}", "pcs")
+            unit = request.POST.get(f"line_unit_{i}", "")
             sku_id = request.POST.get(f"line_sku_{i}") or None
             if not str(desc).strip() and not sku_id and not str(qty).strip():
                 continue
             lines.append(
-                {"description": desc, "qty": qty or "0", "unit": unit, "sku_id": sku_id}
+                {
+                    "description": desc,
+                    "qty": qty or "0",
+                    "unit": unit,
+                    "sku_id": sku_id,
+                }
             )
         try:
             pr = ProcurementService.create_manual_pr(
@@ -332,15 +377,19 @@ class ProcurementPRDetailView(PermissionRequiredMixin, StaffRequiredMixin, Templ
         pr = self.get_pr()
         qty_progress = ProcurementService.pr_qty_progress(pr)
         has_remaining = any(row["outstanding_order"] > 0 for row in qty_progress)
+        pending_process = _pending_pr_process(pr)
+        process_decision = _latest_pr_process_decision(pr)
         ctx.update(
             {
                 "pr": pr,
                 "qty_progress": qty_progress,
                 "can_edit_procurement": _can_edit(self.request.user),
                 "can_approve_procurement": _can_approve(self.request.user),
-                "can_issue_po": _can_edit(self.request.user)
-                and _pr_allows_po(pr)
-                and has_remaining,
+                # New rule: no Supply "Rəhbərliyə göndər" for process PR.
+                "can_escalate_pr": False,
+                "pending_pr_process": pending_process,
+                "pr_process_decision": process_decision,
+                "can_issue_po": False,
                 "pending_commitments": _pending_commitments_for_pr(pr),
                 "suppliers": ProcurementService.supplier_queryset().filter(status=PartyStatus.ACTIVE),
                 "submit_token": uuid.uuid4().hex,
@@ -353,21 +402,26 @@ class ProcurementPRDetailView(PermissionRequiredMixin, StaffRequiredMixin, Templ
         action = request.POST.get("action")
         try:
             if action == "approve_pr":
-                require_permission(
-                    request.user, "procurement.approve", message=_("Satınalma təsdiqi icazəniz yoxdur.")
-                )
-                ProcurementService.approve_pr(pr, actor=request.user)
-                messages.success(request, _("Təsdiqləndi."))
+                if not _can_escalate_pr(request.user):
+                    raise PermissionDenied(_("Satınalmanı Rəhbərliyə göndərmək icazəniz yoxdur."))
+                try:
+                    ProcurementService.approve_pr(pr, actor=request.user)
+                except DomainError as exc:
+                    msg = str(exc)
+                    if "gözlənilir" in msg.lower() or "Management" in msg:
+                        messages.info(
+                            request,
+                            _("Rəhbərlik növbəsinə göndərildi — %(detail)s") % {"detail": msg},
+                        )
+                    else:
+                        raise
+                else:
+                    messages.success(request, _("Təsdiqləndi."))
             elif action == "create_po":
                 require_permission(
                     request.user, "procurement.edit", message=_("PO yaratmaq icazəniz yoxdur.")
                 )
-                supplier = get_object_or_404(Party, pk=request.POST.get("supplier_party_id"))
-                po = ProcurementService.create_po_from_pr(
-                    pr, supplier_party=supplier, actor=request.user
-                )
-                messages.success(request, _("PO: %(code)s") % {"code": po.code})
-                return redirect("erp:procurement_po_detail", code=po.code)
+                raise DomainError(ProcurementService.DIRECT_PO_RETIRED_MSG)
             elif action == "create_rfq":
                 require_permission(
                     request.user, "procurement.edit", message=_("RFQ yaratmaq icazəniz yoxdur.")
@@ -632,8 +686,14 @@ class ProcurementSupplierListView(PermissionRequiredMixin, StaffRequiredMixin, T
                 | Q(tax_id__icontains=q)
                 | Q(contact_email__icontains=q)
             )
-        status = (self.request.GET.get("status") or "").strip()
-        if status in {c.value for c in PartyStatus}:
+        raw_status = self.request.GET.get("status")
+        status = PartyStatus.ACTIVE if raw_status is None else raw_status.strip()
+        if status == "":
+            status = PartyStatus.ACTIVE
+        if status != "all" and status in {c.value for c in PartyStatus}:
+            qs = qs.filter(status=status)
+        elif status != "all":
+            status = PartyStatus.ACTIVE
             qs = qs.filter(status=status)
         page = Paginator(qs, PAGE_SIZE).get_page(self.request.GET.get("page") or "1")
         ctx.update(
@@ -752,41 +812,6 @@ class ProcurementRFQDetailView(PermissionRequiredMixin, StaffRequiredMixin, Temp
         remaining_total_qty = sum(
             (row["outstanding_order"] for row in qty_progress), Decimal("0")
         )
-        header_quotes = [q for q in quotes if not q.lines.exists()]
-        quote_rows = []
-        comparable = []
-        historical = []
-        for q in header_quotes:
-            assessed = (
-                ProcurementService.assess_quote_amount(q, rfq.pr)
-                if rfq.pr_id
-                else None
-            )
-            complete = bool(assessed and assessed.is_known and assessed.reason == "ok")
-            row = {
-                "quote": q,
-                "assessed": assessed,
-                "complete": complete,
-                "covers_all_pr_lines": bool(pr_lines) and complete,
-            }
-            quote_rows.append(row)
-            if complete:
-                comparable.append(row)
-            # After remaining qty is fully ordered, still rank header quotes historically
-            if (q.currency or "AZN").upper() == "AZN":
-                historical.append(row)
-        lowest_id = None
-        if comparable:
-            comparable.sort(
-                key=lambda r: (r["assessed"].amount, r["quote"].pk)
-            )
-            lowest_id = comparable[0]["quote"].pk
-        elif historical:
-            historical.sort(
-                key=lambda r: (Decimal(str(r["quote"].unit_price or 0)), r["quote"].pk)
-            )
-            lowest_id = historical[0]["quote"].pk
-
         comparison_raw = (
             ProcurementService.build_line_comparison(rfq)
             if rfq.pr_id
@@ -821,13 +846,6 @@ class ProcurementRFQDetailView(PermissionRequiredMixin, StaffRequiredMixin, Temp
             .order_by("-is_active", "-created_at")
         )
         has_unissued_awards = any(a.po_line_id is None for a in active_awards)
-        can_select = (
-            _can_edit(self.request.user)
-            and rfq.pr_id is not None
-            and _pr_allows_po(rfq.pr)
-            and remaining_total_qty > 0
-            and not has_unissued_awards
-        )
         can_award = (
             _can_edit(self.request.user)
             and rfq.pr_id is not None
@@ -839,16 +857,13 @@ class ProcurementRFQDetailView(PermissionRequiredMixin, StaffRequiredMixin, Temp
             {
                 "rfq": rfq,
                 "quotes": quotes,
-                "quote_rows": quote_rows,
                 "pr_lines": pr_lines,
                 "qty_progress": qty_progress,
                 "remaining_total_qty": remaining_total_qty,
-                "lowest_quote_id": lowest_id,
                 "suppliers": ProcurementService.supplier_queryset().filter(
                     status=PartyStatus.ACTIVE
                 ),
                 "can_edit_procurement": _can_edit(self.request.user),
-                "can_select_quote": can_select,
                 "can_award_lines": can_award,
                 "pending_commitments": (
                     _pending_commitments_for_pr(rfq.pr) if rfq.pr_id else []
@@ -873,28 +888,14 @@ class ProcurementRFQDetailView(PermissionRequiredMixin, StaffRequiredMixin, Temp
         rfq = self.get_rfq()
         action = request.POST.get("action")
         try:
-            if action == "add_quote":
+            if action in {"add_quote", "select_quote"}:
+                # Legacy whole-RFQ price path retired — refuse without writing quotes/POs.
                 require_permission(
-                    request.user, "procurement.edit", message=_("Təklif əlavə etmək icazəniz yoxdur.")
+                    request.user,
+                    "procurement.edit",
+                    message=_("Satınalma redaktəsi icazəniz yoxdur."),
                 )
-                supplier = get_object_or_404(Party, pk=request.POST.get("supplier_party_id"))
-                ProcurementService.add_rfq_quote(
-                    rfq,
-                    supplier_party=supplier,
-                    unit_price=request.POST.get("unit_price"),
-                    lead_time_days=request.POST.get("lead_time_days") or 0,
-                    notes=request.POST.get("notes", ""),
-                    actor=request.user,
-                )
-                messages.success(request, _("Təklif əlavə olundu."))
-            elif action == "select_quote":
-                require_permission(
-                    request.user, "procurement.edit", message=_("PO yaratmaq icazəniz yoxdur.")
-                )
-                quote = get_object_or_404(RFQQuote, pk=request.POST.get("quote_id"), rfq=rfq)
-                po = ProcurementService.select_rfq_quote_and_create_po(quote, actor=request.user)
-                messages.success(request, _("PO yaradıldı: %(code)s") % {"code": po.code})
-                return redirect("erp:procurement_po_detail", code=po.code)
+                raise DomainError(_(ProcurementService.HEADER_QUOTE_RETIRED_MSG))
             elif action == "invite_supplier":
                 require_permission(
                     request.user, "procurement.edit", message=_("Dəvət icazəniz yoxdur.")

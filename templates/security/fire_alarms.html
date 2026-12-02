@@ -1,0 +1,16 @@
+{% extends "security/base.html" %}
+{% load i18n static %}
+{% block page_title %}{% translate "Siqnalizasiya" %}{% endblock %}
+{% block heading %}{% translate "Siqnalizasiya" %}{% endblock %}
+{% block extra_head %}
+<script defer src="{% static 'js/security-fire-alarms.js' %}"></script>
+{% endblock %}
+{% block content %}
+<p class="cp-meta">{% translate "Siemens Cerberus PRO · Yanğın hadisələrinin jurnalı" %}</p>
+<p id="fire-alarm-refresh-error" class="cp-card p-card-sm mb-3" role="status" hidden>
+  {% translate "Jurnalı yeniləmək mümkün olmadı. Ekrandakı məlumat köhnəlmiş ola bilər." %}
+</p>
+<div id="fire-alarm-journal" data-feed-url="{% url 'security:fire_alarm_feed' %}?page={{ page_obj.number }}">
+  {% include "security/_fire_alarm_journal.html" %}
+</div>
+{% endblock %}

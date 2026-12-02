@@ -2,13 +2,11 @@
 {% load i18n %}
 {% block page_title %}{% translate "Yeni PR" %}{% endblock %}
 {% block heading %}{% translate "Yeni əl ilə satınalma sorğusu" %}{% endblock %}
-{% block back_trail %}
- · <a href="{% url 'erp:procurement' %}">{% translate "Satınalma" %}</a>
-{% endblock %}
+{% block back_trail %}{% endblock %}
 {% block content %}
 <div class="cp-card p-card" style="max-width:860px;">
   <p class="cp-meta mb-3">{% translate "Mənbə avtomatik MANUAL təyin olunur. Yaratmaq təsdiq hüququ vermir." %}</p>
-  <form method="post" class="flex-col gap-3">
+  <form method="post" class="flex-col gap-3" id="pr-create-form">
     {% csrf_token %}
     <input type="hidden" name="submit_token" value="{{ submit_token }}">
     <input type="hidden" name="source" value="wo">
@@ -25,18 +23,21 @@
       <thead><tr><th>SKU</th><th>{% translate "Təsvir" %}</th><th>{% translate "Miqdar" %}</th><th>{% translate "Vahid" %}</th></tr></thead>
       <tbody>
         {% for i in line_range %}
-        <tr>
+        <tr class="js-pr-line">
           <td>
-            <select class="cp-input" name="line_sku_{{ i }}">
-              <option value="">—</option>
+            <select class="cp-input js-pr-sku" name="line_sku_{{ i }}">
+              <option value="" data-unit="">—</option>
               {% for sku in skus %}
-              <option value="{{ sku.id }}">{{ sku.code }}</option>
+              <option value="{{ sku.id }}" data-unit="{{ sku.unit }}">{{ sku.code }}{% if sku.name %} — {{ sku.name }}{% endif %}</option>
               {% endfor %}
             </select>
           </td>
           <td><input class="cp-input" name="line_description_{{ i }}" maxlength="255"></td>
           <td><input class="cp-input" name="line_qty_{{ i }}" inputmode="decimal" placeholder="0"></td>
-          <td><input class="cp-input" name="line_unit_{{ i }}" value="pcs" maxlength="16"></td>
+          <td>
+            <input class="cp-input js-pr-unit" name="line_unit_{{ i }}" value="" maxlength="16"
+                   placeholder="{% translate 'Vahid' %}" autocomplete="off">
+          </td>
         </tr>
         {% endfor %}
       </tbody>
@@ -44,4 +45,30 @@
     <button class="cp-btn" type="submit">{% translate "Göndər" %}</button>
   </form>
 </div>
+<script>
+(function () {
+  function syncLine(row) {
+    var sel = row.querySelector(".js-pr-sku");
+    var unit = row.querySelector(".js-pr-unit");
+    if (!sel || !unit) return;
+    var opt = sel.options[sel.selectedIndex];
+    var hasSku = !!(sel.value && opt);
+    if (hasSku) {
+      unit.value = opt.getAttribute("data-unit") || "";
+      unit.readOnly = true;
+      unit.setAttribute("aria-readonly", "true");
+    } else {
+      unit.value = "";
+      unit.readOnly = false;
+      unit.removeAttribute("aria-readonly");
+    }
+  }
+  document.querySelectorAll(".js-pr-line").forEach(function (row) {
+    var sel = row.querySelector(".js-pr-sku");
+    if (!sel) return;
+    sel.addEventListener("change", function () { syncLine(row); });
+    syncLine(row);
+  });
+})();
+</script>
 {% endblock %}

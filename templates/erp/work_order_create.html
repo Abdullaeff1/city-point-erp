@@ -2,9 +2,7 @@
 {% load i18n %}
 {% block page_title %}{% translate "Yeni iş tapşırığı" %}{% endblock %}
 {% block heading %}{% translate "Yeni iş tapşırığı" %}{% endblock %}
-{% block back_trail %}
- · <a href="{% url 'erp:work_orders' %}">{% translate "İş sifarişləri" %}</a>
-{% endblock %}
+{% block back_trail %}{% endblock %}
 {% block content %}
 <div class="cp-card p-card" style="max-width:760px;">
   <p class="cp-meta mb-3">{% translate "Facility mənşəli iş sifarişi — Helpdesk ticket yaradılmır." %}</p>

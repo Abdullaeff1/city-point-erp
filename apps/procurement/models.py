@@ -82,6 +82,13 @@ class PRLine(models.Model):
     description = models.CharField(max_length=255)
     qty = models.DecimalField(max_digits=14, decimal_places=3, default=1)
     unit = models.CharField(max_length=16, default="pcs")
+    fulfilment_material_line = models.ForeignKey(
+        "maintenance.WorkOrderMaterialLine",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="pr_lines",
+    )
 
     def __str__(self):
         return f"{self.pr_id}:{self.description}"

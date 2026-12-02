@@ -27,8 +27,8 @@
       <a class="{% nav_active 'plans' 'plan_detail' 'plan_upload' %}" href="{% url 'security:plans' %}"><i data-lucide="map" width="18" height="18"></i><span class="cp-nav-text">{% translate "Planlar" %}</span></a>
       <a class="{% nav_active 'patrol_list' 'patrol_create' 'patrol_detail' %}" href="{% url 'security:patrol_list' %}"><i data-lucide="clipboard-check" width="18" height="18"></i><span class="cp-nav-text">{% translate "Yoxlama" %}</span></a>
       {% with url_name=request.resolver_match.url_name %}
-      <details class="cp-nav-group cp-nav-menu" {% if url_name == 'devices' or url_name == 'device_create' or url_name == 'device_update' %}open{% endif %}>
-        <summary class="cp-nav-summary {% if url_name == 'devices' or url_name == 'device_create' or url_name == 'device_update' %}is-active{% endif %}">
+      <details class="cp-nav-group cp-nav-menu" {% if url_name == 'devices' or url_name == 'device_create' or url_name == 'device_update' or url_name == 'fire_alarms' %}open{% endif %}>
+        <summary class="cp-nav-summary {% nav_active 'devices' 'device_create' 'device_update' 'fire_alarms' %}">
           <span class="cp-nav-summary-main">
             <i data-lucide="cpu" width="18" height="18"></i>
             <span class="cp-nav-text">{% translate "Cihazlar" %}</span>
@@ -40,10 +40,10 @@
             <i data-lucide="camera" width="18" height="18"></i>
             <span class="cp-nav-text">{% translate "Kameralar" %}</span>
           </a>
-          <span class="cp-nav-soon" title="{% translate 'Sonradan əlavə olunacaq' %}">
+          <a class="{% nav_active 'fire_alarms' %}" href="{% url 'security:fire_alarms' %}">
             <i data-lucide="bell-ring" width="18" height="18"></i>
             <span class="cp-nav-text">{% translate "Siqnalizasiya" %}</span>
-          </span>
+          </a>
         </div>
       </details>
       {% endwith %}
@@ -63,6 +63,7 @@
   <main class="cp-main">
     <header class="cp-header">
       <div>
+        {% include "partials/cp_portal_back.html" %}
         <p class="cp-meta">CITY POINT · {% translate "Təhlükəsizlik" %}</p>
         <h1 class="cp-title">{% block heading %}{% endblock %}</h1>
       </div>
@@ -78,7 +79,7 @@
       {% endif %}
       {% if request.resolver_match.url_name != 'home' %}
       <p class="cp-meta mb-3" style="margin-top:-8px;">
-        <a href="{% url 'security:home' %}">← {% translate "Əsas" %}</a>{% block back_trail %}{% endblock %}
+        <a href="{% url 'security:home' %}">{% translate "Təhlükəsizlik əsas səhifəsinə keç" %}</a>{% block back_trail %}{% endblock %}
       </p>
       {% endif %}
       {% block content %}{% endblock %}

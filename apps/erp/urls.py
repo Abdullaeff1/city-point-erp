@@ -27,6 +27,7 @@ from apps.erp.warehouse_views import (
     WarehouseListView,
     WarehouseSkuCreateView,
     WarehouseSkuDetailView,
+    WarehouseSkuSimilarView,
 )
 from apps.erp.stocktake_views import StocktakeDetailView, StocktakeListView
 from apps.erp.correspondence_views import CorrespondenceDetailView, CorrespondenceListView
@@ -346,6 +347,11 @@ urlpatterns = [
     ),
     path("warehouse/", WarehouseListView.as_view(), name="warehouse"),
     path("warehouse/skus/new/", WarehouseSkuCreateView.as_view(), name="warehouse_sku_create"),
+    path(
+        "warehouse/skus/similar/",
+        WarehouseSkuSimilarView.as_view(),
+        name="warehouse_sku_similar",
+    ),
     path(
         "warehouse/skus/<str:code>/",
         WarehouseSkuDetailView.as_view(),

@@ -1,7 +1,7 @@
 {% extends "finance/base.html" %}
 {% load i18n %}
 {% block heading %}{{ invoice.code }}{% endblock %}
-{% block back_trail %} · <a href="{% url 'finance:invoices' %}">{% translate "Fakturalar" %}</a>{% endblock %}
+{% block back_trail %}{% endblock %}
 {% block content %}
 <div class="cp-card p-card mb-4">
   <div class="flex gap-3" style="flex-wrap:wrap;">

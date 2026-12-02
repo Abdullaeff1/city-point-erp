@@ -5,9 +5,8 @@
 {% block content %}
 <div class="crm-lease-app-detail">
   <p class="cp-meta mb-4">
-    <a href="{% url 'erp:crm_lease_applications' %}">← {% translate "Müraciətlər" %}</a>
     {% if application.offer_id %}
-    · <a href="{% url 'erp:crm_offer_detail' application.offer_id %}">{% translate "Təklif" %} #{{ application.offer_id }}</a>
+    <a href="{% url 'erp:crm_offer_detail' application.offer_id %}">{% translate "Təklif" %} #{{ application.offer_id }}</a>
     {% endif %}
     {% if application.lease %}
     · {% translate "İcarə" %}: <a href="{% url 'erp:lease_detail' application.lease.code %}"><strong>{{ application.lease.code }}</strong></a>

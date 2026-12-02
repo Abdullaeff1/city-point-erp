@@ -10,10 +10,17 @@ from django.db import transaction
 
 from apps.accounts.models import Role
 from apps.parties.models import Party, PartyRole, PartyRoleCode, PartyStatus, PartyType
-from apps.procurement.models import PurchaseApprovalLimit, PurchaseRequest
+from apps.procurement.models import (
+    PurchaseApprovalLimit,
+    PurchaseOrder,
+    PurchaseRequest,
+    RFQDispatchChannel,
+)
 from apps.procurement.services import ProcurementService
 from apps.rbac.services import seed_rbac_catalog
 from apps.warehouse.models import SKU, Stock, Warehouse
+from apps.workflows.models import ApprovalRequest, ApprovalStatus
+from apps.workflows.services import ApprovalService
 
 User = get_user_model()
 
@@ -56,6 +63,25 @@ class Command(BaseCommand):
         if cp_env != "development" and os.environ.get("SEED_DEMO", "0") != "1":
             raise CommandError(f"CP_ENV={cp_env}: yalnız SEED_DEMO=1 ilə.")
 
+        if (
+            Party.objects.filter(roles__role=PartyRoleCode.SUPPLIER).exists()
+            or PurchaseRequest.objects.exists()
+            or PurchaseOrder.objects.exists()
+        ):
+            if not options["force"] and PurchaseRequest.objects.filter(notes__contains=DEMO_TAG).exists():
+                pr = PurchaseRequest.objects.filter(notes__contains=DEMO_TAG).order_by("-id").first()
+                self.stdout.write(
+                    self.style.WARNING(
+                        f"Demo artıq var: {pr.code}. Yenidən yaratmaq üçün --force."
+                    )
+                )
+                self._print_summary(pr)
+                return
+            raise CommandError(
+                "seed_procurement_demo əməliyyat bazasında mövcud təchizatçı/PR/PO qeydləri "
+                "olduğuna görə silinmiş demo podratçıları bərpa etməmək üçün dayandırıldı."
+            )
+
         seed_rbac_catalog()
         PurchaseApprovalLimit.objects.update_or_create(
             role=Role.SERVICE_DESK,
@@ -76,16 +102,6 @@ class Command(BaseCommand):
         admin = (
             User.objects.filter(role=Role.ADMIN, is_active=True).order_by("id").first() or actor
         )
-
-        if not options["force"] and PurchaseRequest.objects.filter(notes__contains=DEMO_TAG).exists():
-            pr = PurchaseRequest.objects.filter(notes__contains=DEMO_TAG).order_by("-id").first()
-            self.stdout.write(
-                self.style.WARNING(
-                    f"Demo artıq var: {pr.code}. Yenidən yaratmaq üçün --force."
-                )
-            )
-            self._print_summary(pr)
-            return
 
         with transaction.atomic():
             suppliers = self._ensure_suppliers()
@@ -118,47 +134,83 @@ class Command(BaseCommand):
             ProcurementService.approve_pr(pr, actor=admin)
 
             rfq = ProcurementService.create_rfq_from_pr(pr, actor=actor)
-            # Unit prices for single-price RFQ model (applied to all remaining qty).
-            quotes = [
-                ProcurementService.add_rfq_quote(
-                    rfq,
-                    supplier_party=suppliers[0],
-                    unit_price="18.50",
-                    lead_time_days=7,
-                    notes="Alpha — tam paket",
-                    actor=actor,
-                ),
-                ProcurementService.add_rfq_quote(
-                    rfq,
-                    supplier_party=suppliers[1],
-                    unit_price="16.00",
-                    lead_time_days=5,
-                    notes="Beta — ən ucuz müqayisəolunan",
-                    actor=actor,
-                ),
-                ProcurementService.add_rfq_quote(
-                    rfq,
-                    supplier_party=suppliers[2],
-                    unit_price="17.25",
-                    lead_time_days=4,
-                    notes="Gamma",
-                    actor=actor,
-                ),
-                ProcurementService.add_rfq_quote(
-                    rfq,
-                    supplier_party=suppliers[3],
-                    unit_price="19.00",
-                    lead_time_days=3,
-                    notes="Delta — sürətli çatdırılma",
-                    actor=actor,
-                ),
+            pr_lines = list(pr.lines.order_by("id"))
+            quote_prices = [
+                (suppliers[0], "18.50", 7),
+                (suppliers[1], "16.00", 5),
+                (suppliers[2], "17.25", 4),
+                (suppliers[3], "19.00", 3),
             ]
+            quotes = []
+            for idx, (sup, price, lead) in enumerate(quote_prices, start=1):
+                ProcurementService.invite_supplier_to_rfq(
+                    rfq,
+                    supplier_party=sup,
+                    line_specs=[{"pr_line_id": ln.pk, "qty": ln.qty} for ln in pr_lines],
+                    actor=actor,
+                    dispatch_channel=RFQDispatchChannel.MANUAL,
+                    dispatch_ref=f"{DEMO_TAG}-INV-{idx}",
+                    mark_dispatched=True,
+                )
+                quotes.append(
+                    ProcurementService.add_rfq_quote_lines(
+                        rfq,
+                        supplier_party=sup,
+                        actor=actor,
+                        line_responses=[
+                            {
+                                "pr_line_id": ln.pk,
+                                "response_status": "quoted",
+                                "unit_price": price,
+                                "qty": ln.qty,
+                                "vat_rate": "0",
+                                "price_includes_vat": True,
+                                "lead_time_days": lead,
+                            }
+                            for ln in pr_lines
+                        ],
+                    )
+                )
             # Epsilon listed as supplier but not quoting this RFQ (catalog only).
             _ = suppliers[4]
 
-            winner = min(quotes, key=lambda q: (q.unit_price, q.pk))
-            assessed = ProcurementService.assess_quote_amount(winner, pr)
-            po = ProcurementService.select_rfq_quote_and_create_po(winner, actor=actor)
+            winner_quote = quotes[1]
+            ProcurementService.award_pr_lines(
+                pr,
+                [
+                    {
+                        "pr_line_id": ql.pr_line_id,
+                        "quote_line_id": ql.pk,
+                        "qty": ql.pr_line.qty,
+                    }
+                    for ql in winner_quote.lines.select_related("pr_line").order_by("id")
+                ],
+                actor=actor,
+            )
+            ProcurementService.create_pos_from_awards(pr, actor=actor)
+            pending_req = (
+                ApprovalRequest.objects.filter(
+                    workflow_code="procurement.commitment",
+                    entity_id=pr.pk,
+                    status=ApprovalStatus.PENDING,
+                )
+                .order_by("-id")
+                .first()
+            )
+            if pending_req is not None:
+                ApprovalService.decide(
+                    pending_req.pk,
+                    decided_by=admin,
+                    decision=ApprovalStatus.APPROVED,
+                    comment=f"{DEMO_TAG} approval",
+                )
+            outcomes = ProcurementService.create_pos_from_awards(pr, actor=actor)
+            po = next(
+                (o.po for o in outcomes if o.po is not None),
+                pr.purchase_orders.order_by("-id").first(),
+            )
+            assessed = ProcurementService.assess_po_amount(po)
+            winner = winner_quote
 
             lines = list(po.lines.select_related("sku").order_by("pk"))
             # Two deliveries so operator sees partial → received.
@@ -189,7 +241,7 @@ class Command(BaseCommand):
         self.stdout.write(f"  Actor: {actor.username} / approve: {admin.username}")
         self.stdout.write(f"  Podratçılar: {', '.join(s.display_name for s in suppliers)}")
         self.stdout.write(f"  PR: {pr.code} → {pr.get_status_display()}")
-        self.stdout.write(f"  RFQ: {rfq.code} · seçilmiş: {winner.supplier_party.display_name} @ {winner.unit_price} AZN")
+        self.stdout.write(f"  RFQ: {rfq.code} · seçilmiş: {winner.supplier_party.display_name}")
         self.stdout.write(
             f"  Müqayisə cəmi: {assessed.amount} {assessed.currency} ({assessed.basis})"
         )
@@ -227,14 +279,12 @@ class Command(BaseCommand):
             if not created:
                 party.legal_name = legal
                 party.brand_name = brand
-                party.status = PartyStatus.ACTIVE
                 party.contact_email = email
                 party.contact_phone = phone
                 party.save(
                     update_fields=[
                         "legal_name",
                         "brand_name",
-                        "status",
                         "contact_email",
                         "contact_phone",
                     ]
@@ -248,8 +298,9 @@ class Command(BaseCommand):
 
     def _ensure_warehouse_skus(self):
         wh, _ = Warehouse.objects.get_or_create(
-            code="MAIN", defaults={"name": "Əsas anbar"}
+            code="CLN", defaults={"name": "Təmizlik"}
         )
+        Warehouse.objects.update_or_create(code="REP", defaults={"name": "Təmir-tikinti"})
         rows = []
         for code, name, unit, reorder, order_qty in SKUS:
             sku, _ = SKU.objects.update_or_create(

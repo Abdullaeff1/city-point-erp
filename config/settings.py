@@ -18,6 +18,7 @@ SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "unsafe-dev-key")
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 CP_ENV = os.environ.get("CP_ENV", "development").strip().lower()  # development | staging | production
 CP_OFFLINE = os.environ.get("CP_OFFLINE", "0") == "1"  # LAN/air-gapped: no Internet assumed
+FIRE_ALARM_INGEST_TOKEN = os.environ.get("FIRE_ALARM_INGEST_TOKEN", "")
 if not DEBUG and (not SECRET_KEY or SECRET_KEY == "unsafe-dev-key"):
     raise RuntimeError("DJANGO_SECRET_KEY must be set to a strong value when DJANGO_DEBUG=0")
 if CP_ENV == "production" and DEBUG:
@@ -105,6 +106,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "apps.accounts.context_processors.role_context",
+                "apps.core.context_processors.portal_nav",
             ],
         },
     },
@@ -187,6 +189,8 @@ AUTH_USER_MODEL = "accounts.User"
 # CRM / Satış — ofis paketi default tarif (A.4 / A.10)
 CRM_DEFAULT_RENT_RATE_PER_M2 = os.environ.get("CRM_DEFAULT_RENT_RATE_PER_M2", "33.00")
 CRM_VAT_RATE = os.environ.get("CRM_VAT_RATE", "18.00")
+# Optional RFQ quote VAT for demos/tests (e.g. "0" = VAT-free totals). Empty = none.
+PROCUREMENT_QUOTE_VAT_RATE = os.environ.get("PROCUREMENT_QUOTE_VAT_RATE", "") or None
 CRM_LEAD_IDLE_REMINDER_DAYS = int(os.environ.get("CRM_LEAD_IDLE_REMINDER_DAYS", "1"))
 CRM_OFFER_FOLLOWUP_DAYS = int(os.environ.get("CRM_OFFER_FOLLOWUP_DAYS", "3"))
 # Offer email via apps.comms.mail (NotificationDispatch). Off by default (air-gapped / file outbox).

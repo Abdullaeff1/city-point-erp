@@ -38,10 +38,32 @@ class SKU(models.Model):
     code = models.CharField(max_length=64, unique=True)
     name = models.CharField(max_length=200)
     unit = models.CharField(max_length=16, default="pcs")
+    # Legacy catalog-level floor. Per-warehouse minimums live on SKUWarehouse.
     reorder_level = models.DecimalField(max_digits=12, decimal_places=2, default=0)
 
     def __str__(self):
         return self.code
+
+
+class SKUWarehouse(models.Model):
+    """Declares that a catalog SKU is stocked in a warehouse (independent of qty)."""
+
+    sku = models.ForeignKey(SKU, on_delete=models.CASCADE, related_name="warehouse_links")
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.CASCADE, related_name="sku_links")
+    reorder_level = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["sku", "warehouse"],
+                name="uniq_sku_warehouse_storage",
+            )
+        ]
+        ordering = ["warehouse__code", "sku__code"]
+
+    def __str__(self):
+        return f"{self.sku_id}@{self.warehouse_id}"
 
 
 class Stock(models.Model):
@@ -142,6 +164,13 @@ class WarehouseIssueLine(models.Model):
     requested_qty = models.DecimalField(max_digits=14, decimal_places=3)
     issued_qty = models.DecimalField(max_digits=14, decimal_places=3, null=True, blank=True)
     unit_cost = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    fulfilment_material_line = models.ForeignKey(
+        "maintenance.WorkOrderMaterialLine",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="issue_lines",
+    )
 
     def __str__(self):
         return f"{self.issue_id}:{self.sku_id}"

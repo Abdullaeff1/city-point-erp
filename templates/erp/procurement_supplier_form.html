@@ -2,9 +2,7 @@
 {% load i18n %}
 {% block page_title %}{% if mode == "edit" %}{% translate "Təchizatçı redaktə" %}{% else %}{% translate "Yeni Təchizatçı" %}{% endif %}{% endblock %}
 {% block heading %}{% if mode == "edit" %}{% translate "Təchizatçı redaktə" %}{% else %}{% translate "Yeni Təchizatçı" %}{% endif %}{% endblock %}
-{% block back_trail %}
- · <a href="{% url 'erp:procurement_suppliers' %}">{% translate "Təchizatçılar" %}</a>
-{% endblock %}
+{% block back_trail %}{% endblock %}
 {% block content %}
 <div class="cp-card p-card" style="max-width:720px;">
   <p class="cp-meta mb-3">{% translate "Təchizatçı Party qeydidir — avtomatik ResidentCompany yaradılmır." %}</p>

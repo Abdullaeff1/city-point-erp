@@ -2,9 +2,7 @@
 {% load i18n %}
 {% block page_title %}{{ pr.code }}{% endblock %}
 {% block heading %}{{ pr.code }}{% endblock %}
-{% block back_trail %}
- · <a href="{% url 'erp:procurement' %}">{% translate "Satınalma" %}</a>
-{% endblock %}
+{% block back_trail %}{% endblock %}
 {% block content %}
 <div class="cp-card p-card mb-4">
   <h2 class="cp-section">{{ pr.title }}</h2>
@@ -15,13 +13,27 @@
     {% if pr.source_po_id %}· {% translate "Əvvəlki sifariş" %}: <a href="{% url 'erp:procurement_po_detail' pr.source_po.code %}">{{ pr.source_po.code }}</a>{% endif %}
   </p>
   {% if pr.notes %}<p class="cp-body-text">{{ pr.notes }}</p>{% endif %}
+  {% if pr.status == "rejected" %}
+  <div class="badge badge-urgent" style="display:block;padding:10px 12px;border-radius:10px;margin-top:12px;">
+    {% translate "Rəhbərlik rədd etdi." %}
+    {% if pr_process_decision.comment %}
+      {% translate "Səbəb:" %} {{ pr_process_decision.comment }}
+    {% endif %}
+  </div>
+  {% endif %}
+  {% if pending_pr_process %}
+  <div class="badge badge-urgent" style="display:block;padding:10px 12px;border-radius:10px;margin-top:12px;">
+    {% translate "Tarixi proses təsdiqi hələ gözləyir (köhnə qayda)." %}
+    — <a href="{% url 'erp:approvals' %}?workflow=procurement.pr">{% translate "Təsdiq növbəsi" %}</a>
+  </div>
+  {% endif %}
   {% if pending_commitments %}
   <div class="badge badge-urgent" style="display:block;padding:10px 12px;border-radius:10px;margin-top:12px;">
-    {% translate "Management maliyyə öhdəlik təsdiqi gözlənilir" %}
+    {% translate "Rəhbərlik alış təsdiqi gözlənilir (seçilmiş təchizatçı / qiymət)." %}
     {% for c in pending_commitments %}
       · #{{ c.pk }}{% if c.payload.amount %} ({{ c.payload.amount }} {{ c.payload.currency|default:"AZN" }}){% endif %}
     {% endfor %}
-    — <a href="{% url 'erp:approvals' %}">{% translate "Təsdiqlər" %}</a>
+    — <a href="{% url 'erp:approvals' %}?workflow=procurement.commitment">{% translate "Satınalma təsdiqləri" %}</a>
   </div>
   {% endif %}
   <table class="cp-table mt-3">
@@ -52,36 +64,12 @@
   </table>
 
   <div class="flex gap-2 mt-3" style="flex-wrap:wrap;">
-    {% if can_approve_procurement %}
-      {% if pr.status == "submitted" or pr.status == "draft" %}
-      <form method="post">
-        {% csrf_token %}
-        <input type="hidden" name="action" value="approve_pr">
-        <input type="hidden" name="submit_token" value="{{ submit_token }}-ap">
-        <button class="cp-btn">{% translate "Təsdiq et" %}</button>
-      </form>
-      {% endif %}
-    {% endif %}
-    {% if can_issue_po %}
-    <form method="post" class="flex gap-2" style="align-items:end;">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="create_po">
-      <label>
-        <span class="cp-meta">{% translate "Təchizatçı" %}</span>
-        <select class="cp-input" name="supplier_party_id" required>
-          <option value="">—</option>
-          {% for s in suppliers %}<option value="{{ s.id }}">{{ s.display_name }}</option>{% endfor %}
-        </select>
-      </label>
-      <button class="cp-btn">{% translate "PO yarat" %}</button>
-    </form>
-    {% endif %}
     {% if can_edit_procurement %}
       {% if pr.status == "submitted" or pr.status == "approved" or pr.status == "ordered" %}
       <form method="post">
         {% csrf_token %}
         <input type="hidden" name="action" value="create_rfq">
-        <button class="cp-btn-ghost">{% translate "RFQ yarat" %}</button>
+        <button class="cp-btn">{% translate "Qiymət sorğusu yarat" %}</button>
       </form>
       {% endif %}
     {% endif %}

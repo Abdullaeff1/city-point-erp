@@ -1,18 +1,15 @@
 {% extends "erp/base.html" %}
 {% load i18n l10n %}
 {% block page_title %}{{ sku.code }}{% endblock %}
-{% block heading %}{{ sku.code }}{% endblock %}
-{% block back_trail %}
- · <a href="{% url 'erp:warehouse' %}">{% translate "Anbar" %}</a>
-{% endblock %}
+{% block heading %}{{ sku.name }}{% endblock %}
+{% block back_trail %}{% endblock %}
 {% block content %}
 <div class="cp-card p-card mb-4">
-  <h2 class="cp-section">{{ sku.name }}</h2>
   <p class="cp-meta">
-    {% translate "Vahid" %}: {{ sku.unit }} ·
-    {% translate "Min stok" %}: {{ sku.reorder_level }} ·
-    {% translate "Ümumi miqdar" %}: {{ total_on_hand }}
-    {% if is_low %}<span class="badge badge-urgent">{% translate "Aşağı stok" %}</span>{% endif %}
+    {% translate "Məhsul kodu" %}: <strong>{{ sku.code }}</strong> ·
+    {% translate "Uçot vahidi" %}: {{ sku.unit }} ·
+    {% translate "Ümumi fiziki qalıq" %}: {{ total_on_hand }}
+    {% if is_low %}<span class="badge badge-urgent">{% translate "Aşağı stok" %} ({{ low_count }})</span>{% endif %}
   </p>
   {% if can_edit_warehouse %}
   <form method="post" class="grid-2 gap-2 mt-3">
@@ -20,42 +17,101 @@
     <input type="hidden" name="action" value="update_sku">
     <input type="hidden" name="submit_token" value="{{ submit_token }}-upd">
     <label>
-      <span class="cp-meta">{% translate "Ad" %}</span>
+      <span class="cp-meta">{% translate "Məhsulun adı" %}</span>
       <input class="cp-input" name="name" value="{{ sku.name }}" required maxlength="200">
     </label>
     <label>
-      <span class="cp-meta">{% translate "Vahid" %}</span>
-      <input class="cp-input" name="unit" value="{{ sku.unit }}" maxlength="16">
+      <span class="cp-meta">{% translate "Anbarda uçot vahidi" %}</span>
+      {% if unit_locked %}
+      <input class="cp-input" value="{{ sku.unit }}" disabled>
+      <p class="cp-meta mt-1">{% translate "Hərəkət tarixçəsi olduğu üçün vahid dəyişdirilə bilməz." %}</p>
+      {% else %}
+      {% include "erp/_sku_unit_input.html" with unit_value=sku.unit sku_unit_payload=sku_unit_payload unit_input_id="sku-unit-edit" unit_datalist_id="sku-unit-choices-edit" %}
+      <p class="cp-meta mt-1">{% translate "Bu məhsulu anbardan hansı vahidlə verirsiniz?" %}</p>
+      {% endif %}
     </label>
-    <label>
-      <span class="cp-meta">{% translate "Minimum stok" %}</span>
-      <input class="cp-input" name="reorder_level" value="{{ sku.reorder_level|unlocalize }}" inputmode="decimal">
-    </label>
-    <div style="align-self:end;">
+    <div style="grid-column:1 / -1;">
       <button class="cp-btn" type="submit">{% translate "Saxla" %}</button>
     </div>
   </form>
-  <p class="cp-meta mt-2">{% translate "SKU kodu dəyişdirilmir. Stok yalnız hərəkətlər / düzəliş ilə dəyişir." %}</p>
+  <p class="cp-meta mt-2">{% translate "Məhsul kodu dəyişmir. Fiziki qalıq yalnız qəbul, çıxış və ya düzəliş ilə dəyişir." %}</p>
   {% endif %}
 </div>
 
+<div class="cp-card p-card mb-4">
+  <h3 class="cp-section">{% translate "Saxlanıldığı anbarlar" %}</h3>
+  <table class="cp-table">
+    <thead>
+      <tr>
+        <th>{% translate "Anbar" %}</th>
+        <th>{% translate "Fiziki qalıq" %}</th>
+        <th>{% translate "Rezerv" %}</th>
+        <th>{% translate "İstifadəyə açıq" %}</th>
+        <th>{% translate "Minimum" %}</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in balance_rows %}
+      <tr {% if row.is_low %}style="background:rgba(220,38,38,0.06);"{% endif %}>
+        <td>{{ row.warehouse.name|default:row.warehouse.code }} <span class="cp-meta">({{ row.warehouse.code }})</span></td>
+        <td>{{ row.quantity }} {{ sku.unit }}</td>
+        <td>{{ row.reserved_quantity }}</td>
+        <td>{{ row.available_quantity }}</td>
+        <td>
+          {% if can_edit_warehouse %}
+          <form method="post" style="display:flex;gap:6px;align-items:center;">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="update_sku">
+            <input type="hidden" name="name" value="{{ sku.name }}">
+            <input type="hidden" name="submit_token" value="{{ submit_token }}-re-{{ row.link.id }}">
+            {% for other in balance_rows %}
+              {% if other.link.id != row.link.id %}
+              <input type="hidden" name="reorder_{{ other.warehouse.id }}" value="{{ other.reorder_level|unlocalize }}">
+              {% endif %}
+            {% endfor %}
+            <input class="cp-input" style="width:5.5rem;" name="reorder_{{ row.warehouse.id }}" value="{{ row.reorder_level|unlocalize }}" inputmode="decimal">
+            <button class="cp-btn-ghost" type="submit" style="font-size:12px;">{% translate "Yenilə" %}</button>
+          </form>
+          {% else %}
+          {{ row.reorder_level }} {{ sku.unit }}
+          {% endif %}
+        </td>
+        <td>{% if row.is_low %}<span class="badge badge-urgent">{% translate "Az qalıq" %}</span>{% endif %}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" class="cp-meta">{% translate "Bu məhsul hələ heç bir anbara bağlı deyil." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if can_edit_warehouse and unlinked_warehouses %}
+<div class="cp-card p-card mb-4">
+  <h3 class="cp-section">{% translate "İkinci anbar əlavə et" %}</h3>
+  <p class="cp-meta mb-2">{% translate "Yeni məhsul yaratmadan mövcud SKU-ya anbar bağlayın. Bu əməliyyat stok hərəkəti yaratmır." %}</p>
+  <form method="post" class="grid-2 gap-2">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="link_warehouse">
+    <input type="hidden" name="submit_token" value="{{ submit_token }}-link">
+    <label>
+      <span class="cp-meta">{% translate "Anbar" %}</span>
+      <select class="cp-input" name="warehouse_id" required>
+        {% for wh in unlinked_warehouses %}
+        <option value="{{ wh.id }}">{{ wh.name|default:wh.code }} ({{ wh.code }})</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      <span class="cp-meta">{% translate "Minimum qalıq" %} ({{ sku.unit }})</span>
+      <input class="cp-input" name="reorder_level" value="0" inputmode="decimal">
+    </label>
+    <button class="cp-btn" type="submit">{% translate "Anbarı bağla" %}</button>
+  </form>
+</div>
+{% endif %}
+
 <div class="grid gap-4" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
-  <div class="cp-card p-card">
-    <h3 class="cp-section">{% translate "Anbar üzrə stok" %}</h3>
-    <table class="cp-table">
-      <thead><tr><th>{% translate "Anbar" %}</th><th>{% translate "Miqdar" %}</th><th>{% translate "Rezerv" %}</th><th>{% translate "Mövcud" %}</th></tr></thead>
-      <tbody>
-        {% for s in stocks %}
-        <tr>
-          <td>{{ s.warehouse.code }} — {{ s.warehouse.name }}</td>
-          <td>{{ s.quantity }}</td>
-          <td>{{ s.reserved_quantity }}</td>
-          <td>{{ s.available_quantity }}</td>
-        </tr>
-        {% empty %}<tr><td colspan="4" class="cp-meta">{% translate "Stok yoxdur." %}</td></tr>{% endfor %}
-      </tbody>
-    </table>
-  </div>
   <div class="cp-card p-card">
     <h3 class="cp-section">{% translate "Hərəkət tarixçəsi" %}</h3>
     <table class="cp-table">
@@ -80,33 +136,33 @@
     </p>
     {% endif %}
   </div>
-</div>
 
-{% if can_edit_warehouse and warehouses %}
-<div class="cp-card p-card mt-4">
-  <h3 class="cp-section">{% translate "Stok düzəlişi" %}</h3>
-  <form method="post" class="grid-2 gap-2">
-    {% csrf_token %}
-    <input type="hidden" name="action" value="adjust_stock">
-    <input type="hidden" name="submit_token" value="{{ submit_token }}-adj">
-    <label>
-      <span class="cp-meta">{% translate "Anbar" %}</span>
-      <select class="cp-input" name="warehouse_id" required>
-        {% for wh in warehouses %}
-        <option value="{{ wh.id }}">{{ wh.code }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <label>
-      <span class="cp-meta">{% translate "Yeni miqdar" %}</span>
-      <input class="cp-input" name="quantity" required inputmode="decimal">
-    </label>
-    <label style="grid-column:1 / -1;">
-      <span class="cp-meta">{% translate "Səbəb" %} *</span>
-      <input class="cp-input" name="reason" required maxlength="255">
-    </label>
-    <button class="cp-btn" type="submit">{% translate "Düzəlt" %}</button>
-  </form>
+  {% if can_edit_warehouse and balance_rows %}
+  <div class="cp-card p-card">
+    <h3 class="cp-section">{% translate "Stok düzəlişi" %}</h3>
+    <form method="post" class="flex-col gap-2">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="adjust_stock">
+      <input type="hidden" name="submit_token" value="{{ submit_token }}-adj">
+      <label>
+        <span class="cp-meta">{% translate "Anbar" %}</span>
+        <select class="cp-input" name="warehouse_id" required>
+          {% for row in balance_rows %}
+          <option value="{{ row.warehouse.id }}">{{ row.warehouse.name|default:row.warehouse.code }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        <span class="cp-meta">{% translate "Yeni miqdar" %}</span>
+        <input class="cp-input" name="quantity" required inputmode="decimal">
+      </label>
+      <label>
+        <span class="cp-meta">{% translate "Səbəb" %} *</span>
+        <input class="cp-input" name="reason" required maxlength="255">
+      </label>
+      <button class="cp-btn" type="submit">{% translate "Düzəlt" %}</button>
+    </form>
+  </div>
+  {% endif %}
 </div>
-{% endif %}
 {% endblock %}

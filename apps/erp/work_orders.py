@@ -25,6 +25,12 @@ from apps.maintenance.cost_import import (
     sheet_template_response,
 )
 from apps.maintenance.costs import save_cost_sheet
+from apps.maintenance.fulfilment import (
+    StaleFulfilmentPlan,
+    add_material_requirement,
+    build_work_order_fulfilment,
+    commit_fulfilment_plan,
+)
 from apps.maintenance.models import CostLineKind, WorkOrder, WorkOrderPriority, WorkOrderStatus
 from apps.maintenance.services import (
     WorkOrderService,
@@ -35,8 +41,10 @@ from apps.maintenance.services import (
 )
 from apps.procurement.services import ProcurementService
 from apps.property.models import Contractor, Space
+from apps.warehouse.access import can_mutate_warehouse
 from apps.warehouse.models import SKU, Warehouse
 from apps.warehouse.services import request_issue_line
+import uuid
 
 
 def work_orders_for(user):
@@ -208,10 +216,25 @@ class WorkOrderDetailView(PermissionRequiredMixin, RoleRequiredMixin, TemplateVi
         ticket = wo.ticket
         can_see_ticket = bool(ticket) and can_view_ticket(self.request.user, ticket)
         inspection = wo.inspections.select_related("plan", "confirmed_by").order_by("-id").first()
+        preferred_wh = (self.request.GET.get("warehouse") or "").strip()
+        preferred_wh_id = int(preferred_wh) if preferred_wh.isdigit() else None
+        can_fulfil = can_mutate_work_order(self.request.user, wo) and can_mutate_warehouse(
+            self.request.user
+        )
+        fulfilment_rows = build_work_order_fulfilment(
+            wo, preferred_warehouse_id=preferred_wh_id
+        )
+        fulfilment_actionable = [
+            row
+            for row in fulfilment_rows
+            if row.uncovered > 0 and row.action not in {"covered", "none"}
+        ]
+        stale_plan = self.request.session.pop(f"wo_fulfil_stale_{wo.code}", None)
         ctx.update(
             {
                 "wo": wo,
                 "can_mutate_wo": can_mutate_work_order(self.request.user, wo),
+                "can_fulfil_materials": can_fulfil,
                 "can_view_ticket_link": can_see_ticket,
                 "contractors": Contractor.objects.order_by("name"),
                 "assignees": facility_work_order_assignees(),
@@ -228,6 +251,11 @@ class WorkOrderDetailView(PermissionRequiredMixin, RoleRequiredMixin, TemplateVi
                 "labor_total": labor_total,
                 "formed_total": material_total + labor_total,
                 "inspection": inspection,
+                "fulfilment_rows": fulfilment_rows,
+                "fulfilment_actionable": fulfilment_actionable,
+                "fulfilment_submit_token": uuid.uuid4().hex,
+                "fulfilment_stale": stale_plan,
+                "preferred_warehouse_id": preferred_wh or "",
             }
         )
         return ctx
@@ -292,6 +320,20 @@ class WorkOrderDetailView(PermissionRequiredMixin, RoleRequiredMixin, TemplateVi
                     qty=request.POST.get("qty") or "1",
                 )
                 messages.success(request, "Satınalma tələbi iş sifarişinə bağlandı.")
+            elif action == "add_material_requirement":
+                sku = SKU.objects.filter(pk=request.POST.get("sku") or None).first()
+                if sku is None:
+                    raise DomainError(_("Məhsul seçilməlidir."))
+                add_material_requirement(
+                    wo,
+                    sku=sku,
+                    required_qty=self._decimal(request.POST.get("required_qty"), places=3),
+                    actor=request.user,
+                    notes=request.POST.get("notes") or "",
+                )
+                messages.success(request, _("Material tələbi əlavə olundu."))
+            elif action == "fulfil_materials":
+                self._commit_fulfilment(wo, request)
             elif action == "confirm_inspection":
                 insp = wo.inspections.order_by("-id").first()
                 if insp is None:
@@ -303,9 +345,87 @@ class WorkOrderDetailView(PermissionRequiredMixin, RoleRequiredMixin, TemplateVi
                     notes=request.POST.get("notes") or "",
                 )
                 messages.success(request, _("Baxış təsdiqləndi."))
+        except StaleFulfilmentPlan as exc:
+            request.session[f"wo_fulfil_stale_{wo.code}"] = {
+                "message": str(exc),
+                "snapshot": exc.snapshot,
+            }
+            request.session.modified = True
+            messages.error(request, str(exc))
         except (DomainError, ValueError) as exc:
             messages.error(request, str(exc))
         return redirect("erp:work_order_detail", code=wo.code)
+
+    def _commit_fulfilment(self, wo, request):
+        if not can_mutate_warehouse(request.user):
+            raise PermissionDenied(_("Anbar material çıxarışı icazəniz yoxdur."))
+        token = (request.POST.get("submit_token") or "").strip()
+        session_key = f"wo_fulfil_{wo.pk}"
+        if token and request.session.get(session_key) == token:
+            messages.info(request, _("Bu plan artıq göndərilib."))
+            return
+        line_ids = request.POST.getlist("line_id")
+        if not line_ids:
+            # Single-line default action
+            raw = request.POST.get("fulfil_line_id")
+            if raw:
+                line_ids = [raw]
+        mode = (request.POST.get("fulfil_mode") or "default").strip()
+        plans = []
+        for lid in line_ids:
+            if not str(lid).isdigit():
+                continue
+            if mode == "default":
+                plans.append(
+                    {
+                        "line_id": int(lid),
+                        "use_default": True,
+                        "preferred_warehouse_id": request.POST.get("preferred_warehouse")
+                        or request.POST.get(f"preferred_warehouse_{lid}"),
+                        "fingerprint": request.POST.get(f"fingerprint_{lid}")
+                        or request.POST.get("fingerprint")
+                        or "",
+                    }
+                )
+            else:
+                allocations = {}
+                for key, val in request.POST.items():
+                    prefix = f"alloc_{lid}_"
+                    if key.startswith(prefix) and str(key[len(prefix) :]).isdigit():
+                        allocations[int(key[len(prefix) :])] = val
+                # Alternate: explicit multi-warehouse without line prefix
+                if not allocations and len(line_ids) == 1:
+                    for key, val in request.POST.items():
+                        if key.startswith("alloc_") and key[6:].isdigit():
+                            allocations[int(key[6:])] = val
+                plans.append(
+                    {
+                        "line_id": int(lid),
+                        "use_default": False,
+                        "allocations": allocations,
+                        "purchase_qty": request.POST.get(f"purchase_qty_{lid}")
+                        or request.POST.get("purchase_qty")
+                        or "0",
+                        "fingerprint": request.POST.get(f"fingerprint_{lid}")
+                        or request.POST.get("fingerprint")
+                        or "",
+                    }
+                )
+        result = commit_fulfilment_plan(wo, actor=request.user, line_plans=plans)
+        if token:
+            request.session[session_key] = token
+            request.session.modified = True
+        bits = []
+        codes = sorted({issue.code for issue in result.get("issues") or []})
+        if codes:
+            bits.append(_("Veriliş: %(codes)s") % {"codes": ", ".join(codes)})
+        pr = result.get("pr")
+        if pr is not None:
+            bits.append(_("Alış tələbi: %(code)s") % {"code": pr.code})
+        messages.success(
+            request,
+            " · ".join(bits) if bits else _("Material planı tətbiq olundu."),
+        )
 
     def _save_contractor(self, wo, request):
         contractor_id = request.POST.get("contractor") or None

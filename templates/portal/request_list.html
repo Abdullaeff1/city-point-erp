@@ -1,5 +1,5 @@
 {% extends "portal/base.html" %}
-{% load i18n cp_ui %}
+{% load i18n cp_ui cp_nav %}
 {% block heading %}{% translate "Müraciətlər" %}{% endblock %}
 {% block content %}
 <div class="cp-card" style="padding:8px 0;">
@@ -19,7 +19,7 @@
     <tbody>
       {% for t in tickets %}
       <tr>
-        <td><a href="{% url 'portal:request_detail' t.code %}">{{ t.code }}</a></td>
+        <td>{% url 'portal:request_detail' t.code as portal_req_url %}<a href="{{ portal_req_url|with_from:request }}">{{ t.code }}</a></td>
         {% if show_company_column %}<td>{{ t.company.name }}</td>{% endif %}
         <td>{{ t.description|truncatechars:48 }}</td>
         <td>{{ t.category }}</td>

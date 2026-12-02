@@ -445,6 +445,122 @@ class SupplierInvoiceService(Service):
         return inv
 
     @classmethod
+    def commitment_payment_headroom(cls, invoice: SupplierInvoice) -> Decimal:
+        """Unused new-rule commitment payment ceiling for this invoice's supplier/PO."""
+        from apps.procurement.services import ProcurementService
+
+        req = ProcurementService.find_payment_authority_for_invoice(invoice)
+        if req is None:
+            return Decimal("0.00")
+        return ProcurementService.remaining_payment_authority(
+            req.payload or {}, supplier_id=invoice.supplier_party_id
+        )
+
+    @classmethod
+    @transaction.atomic
+    def settle_under_commitment(
+        cls,
+        invoice: SupplierInvoice,
+        *,
+        amount,
+        actor=None,
+        method: str = "bank",
+        reference: str = "",
+        paid_at=None,
+    ) -> SupplierPayment:
+        """Accountant settlement within new-rule commitment ceiling — no second Management AR.
+
+        Requires PO-linked invoice, goods-receipt match (RECOGNIZED), bank reference,
+        and unused ``grants_payment_authority`` headroom for this supplier only.
+        """
+        from apps.procurement.services import ProcurementService
+        from apps.workflows.models import ApprovalRequest
+
+        inv = SupplierInvoice.objects.select_for_update().get(pk=invoice.pk)
+        cls.require(
+            inv.status == SupplierInvoiceStatus.RECOGNIZED,
+            _("Ödəniş yalnız RECOGNIZED AP faktura üçün."),
+        )
+        amt = Decimal(str(amount or 0)).quantize(Decimal("0.01"))
+        cls.require(amt > 0, _("Məbləğ müsbət olmalıdır."))
+        bal = payable_balance(inv)
+        if amt > bal:
+            raise DomainError(_("Ödəniş açıq kreditor qalığından böyük ola bilməz."))
+
+        authority = ProcurementService.find_payment_authority_for_invoice(inv)
+        cls.require(
+            authority is not None,
+            _(
+                "Bu faktura üçün təsdiqlənmiş alış ödəniş səlahiyyəti yoxdur — "
+                "rəhbərlik ödəniş sorğusu tələb olunur."
+            ),
+        )
+        headroom = ProcurementService.remaining_payment_authority(
+            authority.payload or {}, supplier_id=inv.supplier_party_id
+        )
+        if amt > headroom:
+            raise DomainError(
+                _("Təsdiqlənmiş ödəniş həddi aşılır (%(a)s > %(h)s AZN).")
+                % {"a": amt, "h": headroom}
+            )
+
+        pay_ref = (reference or "").strip()
+        cls.require(
+            bool(pay_ref),
+            _("Settlement üçün bank/transfer reference (sübut) tələb olunur."),
+        )
+        dup = SupplierPayment.objects.filter(reference__iexact=pay_ref).first()
+        if dup is not None:
+            raise DomainError(
+                _(
+                    "Bu bank reference artıq settlement-də istifadə olunub "
+                    "(SPAY-%(pid)s / %(code)s)."
+                )
+                % {"pid": dup.pk, "code": dup.supplier_invoice.code}
+            )
+
+        # Consume ceiling first (row lock) so parallel settles cannot overshoot.
+        ProcurementService.consume_payment_authority(
+            authority, amount=amt, supplier_id=inv.supplier_party_id
+        )
+        settle_date = paid_at or timezone.localdate()
+        payment = SupplierPayment.objects.create(
+            supplier_invoice=inv,
+            amount=amt,
+            currency=inv.currency or "AZN",
+            method=method or "bank",
+            reference=pay_ref,
+            paid_at=settle_date,
+            approval_request=ApprovalRequest.objects.get(pk=authority.pk),
+        )
+        cash_code = code_for("cash") if (method or "").lower() == "cash" else code_for("bank")
+        entry = AccountingService.post_journal(
+            lines=[
+                {
+                    "account_code": code_for("ap"),
+                    "debit": amt,
+                    "credit": 0,
+                    "memo": f"AP pay {inv.code}",
+                },
+                {
+                    "account_code": cash_code,
+                    "debit": 0,
+                    "credit": amt,
+                    "memo": f"AP pay {inv.code}",
+                },
+            ],
+            memo=f"Supplier payment {inv.code} (commitment)",
+            source="billing.supplier_payment",
+            source_ref=f"supplier_payment:{payment.pk}",
+            entry_date=settle_date,
+            actor=actor,
+            posted=False,
+        )
+        payment.journal_entry = entry
+        payment.save(update_fields=["journal_entry"])
+        return payment
+
+    @classmethod
     @transaction.atomic
     def request_supplier_payment(
         cls,
@@ -465,6 +581,17 @@ class SupplierInvoiceService(Service):
         )
         amt = Decimal(str(amount or 0)).quantize(Decimal("0.01"))
         cls.require(amt > 0, _("Məbləğ müsbət olmalıdır."))
+        # New-rule purchases: accountant settles under commitment — do not open a
+        # second Management finance.supplier_payment when headroom covers the amount.
+        headroom = cls.commitment_payment_headroom(inv)
+        if headroom > 0 and amt <= headroom:
+            raise DomainError(
+                _(
+                    "Bu alış üçün rəhbərlik ödəniş səlahiyyəti artıq verilib "
+                    "(%(h)s AZN qalıb). İkinci sorğu əvəzinə öhdəlik üzrə settlement edin."
+                )
+                % {"h": headroom}
+            )
         available = authorizable_payable_amount(inv)
         if amt > available:
             raise DomainError(

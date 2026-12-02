@@ -1,35 +1,114 @@
 {% extends "erp/base.html" %}
 {% load i18n %}
-{% block page_title %}{% translate "Yeni SKU" %}{% endblock %}
-{% block heading %}{% translate "Yeni SKU" %}{% endblock %}
-{% block back_trail %}
- · <a href="{% url 'erp:warehouse' %}">{% translate "Anbar" %}</a>
-{% endblock %}
+{% block page_title %}{% translate "Yeni məhsul" %}{% endblock %}
+{% block heading %}{% translate "Yeni məhsul" %}{% endblock %}
+{% block back_trail %}{% endblock %}
 {% block content %}
-<div class="cp-card p-card" style="max-width:640px;">
-  <p class="cp-meta mb-3">{% translate "SKU yaradılması stok miqdarını dəyişmir. Stok qəbul / düzəliş / çıxış ilə dəyişir." %}</p>
-  <form method="post" class="flex-col gap-3">
+<div class="cp-card p-card" style="max-width:720px;">
+  <p class="cp-meta mb-3">{% translate "Məhsul kataloqda bir dəfə yaradılır. Anbara bağlamaq qalıq yaratmır — qəbul və ya düzəliş sonra edilir." %}</p>
+  <form method="post" class="flex-col gap-3" id="sku-create-form">
     {% csrf_token %}
     <input type="hidden" name="submit_token" value="{{ submit_token }}">
     <label>
-      <span class="cp-meta">SKU {% translate "kodu" %} *</span>
-      <div class="mt-1"><input class="cp-input" name="code" required maxlength="64" value="{{ request.POST.code|default:'' }}"></div>
+      <span class="cp-meta">{% translate "Məhsulun adı" %} *</span>
+      <div class="mt-1">
+        <input class="cp-input" name="name" id="sku-name" required maxlength="200"
+               value="{{ request.POST.name|default:'' }}"
+               autocomplete="off"
+               data-similar-url="{{ similar_url }}">
+      </div>
+      <div id="sku-similar" class="cp-card p-card mt-2" hidden style="padding:10px 12px;"></div>
     </label>
     <label>
-      <span class="cp-meta">{% translate "Ad" %} *</span>
-      <div class="mt-1"><input class="cp-input" name="name" required maxlength="200" value="{{ request.POST.name|default:'' }}"></div>
+      <span class="cp-meta">{% translate "Məhsul kodu (SKU)" %}</span>
+      <div class="mt-1">
+        <input class="cp-input" name="code" maxlength="64"
+               value="{{ request.POST.code|default:suggested_code }}"
+               placeholder="{{ suggested_code }}">
+      </div>
+      <p class="cp-meta mt-1">{% translate "Sistem unikal kod təklif edir. Hazır daxili kodunuz varsa, onu yaza bilərsiniz." %}</p>
     </label>
-    <div class="grid-2">
-      <label>
-        <span class="cp-meta">{% translate "Vahid" %}</span>
-        <div class="mt-1"><input class="cp-input" name="unit" maxlength="16" value="{{ request.POST.unit|default:'pcs' }}"></div>
-      </label>
-      <label>
-        <span class="cp-meta">{% translate "Minimum stok" %}</span>
-        <div class="mt-1"><input class="cp-input" name="reorder_level" inputmode="decimal" value="{{ request.POST.reorder_level|default:'0' }}"></div>
-      </label>
-    </div>
-    <button class="cp-btn" type="submit">{% translate "Yarat" %}</button>
+    <label>
+      <span class="cp-meta">{% translate "Anbarda uçot vahidi" %}</span>
+      <div class="mt-1">
+        {% with unit_value=request.POST.unit|default:default_sku_unit %}
+        {% include "erp/_sku_unit_input.html" with unit_value=unit_value sku_unit_payload=sku_unit_payload unit_input_id="sku-unit-create" unit_datalist_id="sku-unit-choices-create" %}
+        {% endwith %}
+      </div>
+      <p class="cp-meta mt-1">{% translate "Bu məhsulu anbardan hansı vahidlə verirsiniz?" %}</p>
+    </label>
+
+    <fieldset class="mt-2">
+      <legend class="cp-meta">{% translate "Saxlanıldığı anbarlar" %}</legend>
+      <p class="cp-meta mb-2">{% translate "Bir neçə anbar seçə bilərsiniz. Hər anbar üçün ayrıca minimum qalıq yazın. 0 — həmin anbarda az qalıq xəbərdarlığını söndürür." %}</p>
+      {% if warehouses %}
+      <div class="flex-col gap-2">
+        {% for row in warehouses %}
+        <div class="grid-2 gap-2" style="align-items:center;border:1px solid var(--cp-border,#e5e7eb);border-radius:10px;padding:10px 12px;">
+          <label style="display:flex;align-items:center;gap:8px;margin:0;">
+            <input type="checkbox" name="warehouse_ids" value="{{ row.obj.id }}" {% if row.checked %}checked{% endif %}>
+            <span><strong>{{ row.obj.name|default:row.obj.code }}</strong> <span class="cp-meta">({{ row.obj.code }})</span></span>
+          </label>
+          <label style="margin:0;">
+            <span class="cp-meta">{% translate "Minimum qalıq" %} — <span class="js-sku-unit-label">{{ request.POST.unit|default:default_sku_unit }}</span></span>
+            <input class="cp-input mt-1" name="reorder_{{ row.obj.id }}" value="{{ row.reorder }}" inputmode="decimal"
+                   aria-label="{% translate 'Minimum qalıq' %}">
+          </label>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="cp-meta">{% translate "Hələ anbar yoxdur. Əvvəlcə anbar yaradın, sonra məhsulu bağlayın." %}</p>
+      {% endif %}
+    </fieldset>
+
+    <button class="cp-btn" type="submit">{% translate "Saxla" %}</button>
   </form>
 </div>
+<script>
+(function () {
+  var input = document.getElementById("sku-name");
+  var box = document.getElementById("sku-similar");
+  if (!input || !box) return;
+  var url = input.getAttribute("data-similar-url");
+  var timer = null;
+  function render(rows) {
+    if (!rows || !rows.length) {
+      box.hidden = true;
+      box.innerHTML = "";
+      return;
+    }
+    var html = "<p class=\"cp-meta\" style=\"margin:0 0 6px;\">Oxşar məhsullar — ayrı ölçü/variant üçün yenisini yarada bilərsiniz:</p><ul style=\"margin:0;padding-left:1.1rem;\">";
+    rows.forEach(function (row) {
+      html += "<li><a href=\"" + row.url + "\">" + row.code + "</a> — " + row.name + " <span class=\"cp-meta\">(" + row.unit + ")</span></li>";
+    });
+    html += "</ul>";
+    box.innerHTML = html;
+    box.hidden = false;
+  }
+  function fetchSimilar() {
+    var q = (input.value || "").trim();
+    if (q.length < 2) { render([]); return; }
+    fetch(url + "?q=" + encodeURIComponent(q), { headers: { "Accept": "application/json" } })
+      .then(function (r) { return r.json(); })
+      .then(function (data) { render(data.results || []); })
+      .catch(function () { render([]); });
+  }
+  input.addEventListener("input", function () {
+    clearTimeout(timer);
+    timer = setTimeout(fetchSimilar, 220);
+  });
+  var unitInput = document.getElementById("sku-unit-create");
+  var unitLabels = document.querySelectorAll(".js-sku-unit-label");
+  function syncUnitLabels() {
+    var u = (unitInput && unitInput.value ? unitInput.value : "").trim() || "{{ default_sku_unit|escapejs }}";
+    unitLabels.forEach(function (el) { el.textContent = u; });
+  }
+  if (unitInput) {
+    unitInput.addEventListener("input", syncUnitLabels);
+    unitInput.addEventListener("change", syncUnitLabels);
+    syncUnitLabels();
+  }
+})();
+</script>
 {% endblock %}

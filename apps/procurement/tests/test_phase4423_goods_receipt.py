@@ -17,7 +17,15 @@ from apps.parties.models import Party, PartyRole, PartyRoleCode
 from apps.procurement.models import GoodsReceiptOperation, POLine, PurchaseOrder
 from apps.procurement.services import ProcurementService
 from apps.procurement.tests.support import approve_pr_via_management, issue_priced_po
-from apps.warehouse.models import SKU, Stock, StockMovement, StockMovementType, Warehouse
+from apps.warehouse.models import (
+    SKU,
+    SKUWarehouse,
+    Stock,
+    StockMovement,
+    StockMovementType,
+    Warehouse,
+)
+from apps.rbac.services import grant_user_permission
 
 User = get_user_model()
 
@@ -471,6 +479,71 @@ class GoodsReceiptIntegrityTests(_ReceiptFixtureMixin, TestCase):
         )
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(_receipt_movements(po_detail.code).count(), 1)
+
+    def test_receipt_creates_missing_sku_warehouse_link_and_replay_is_safe(self):
+        """Receive into a warehouse with no prior SKUWarehouse; list/detail see one link."""
+        grant_user_permission(self.admin, "warehouse.view")
+        grant_user_permission(self.admin, "procurement.view")
+        grant_user_permission(self.admin, "procurement.edit")
+
+        # Fresh SKU + warehouse: stock may exist later, but no association yet.
+        sku = SKU.objects.create(
+            code="GR-NOLINK", name="Yeni qəbul məhsulu", unit="ədəd", reorder_level=Decimal("3")
+        )
+        wh = Warehouse.objects.create(code="GR-NOLINK-WH", name="Boş əlaqə anbarı")
+        self.assertFalse(SKUWarehouse.objects.filter(sku=sku, warehouse=wh).exists())
+        self.assertFalse(Stock.objects.filter(sku=sku, warehouse=wh).exists())
+
+        pr = ProcurementService.create_manual_pr(
+            actor=self.admin,
+            title="Link-creating receipt",
+            lines=[{"description": sku.name, "qty": "12", "sku_id": sku.pk}],
+        )
+        approve_pr_via_management(pr, actor=self.admin)
+        po = issue_priced_po(pr, supplier=self.supplier, unit_price="2", actor=self.admin)
+        line = po.lines.get()
+        key = uuid.uuid4().hex
+
+        ProcurementService.receive_po(
+            po,
+            warehouse=wh,
+            actor=self.admin,
+            line_qtys={line.pk: "12"},
+            operation_key=key,
+            receive_mode="partial",
+        )
+
+        links = SKUWarehouse.objects.filter(sku=sku, warehouse=wh)
+        self.assertEqual(links.count(), 1)
+        self.assertEqual(links.get().reorder_level, Decimal("3.00"))
+        self.assertEqual(_stock_qty(sku, wh), Decimal("12"))
+        self.assertEqual(_receipt_movements(po.code, sku).count(), 1)
+
+        client = Client()
+        client.force_login(self.admin)
+        desk = client.get(reverse("erp:warehouse"), {"warehouse": str(wh.pk)})
+        self.assertEqual(desk.status_code, 200)
+        self.assertContains(desk, sku.code)
+        self.assertContains(desk, "12")
+
+        detail = client.get(reverse("erp:warehouse_sku_detail", kwargs={"code": sku.code}))
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, wh.code)
+        self.assertContains(detail, "12")
+
+        # Replay: no second link, movement, or stock bump.
+        replay = ProcurementService.receive_po(
+            po,
+            warehouse=wh,
+            actor=self.admin,
+            line_qtys={line.pk: "12"},
+            operation_key=key,
+            receive_mode="partial",
+        )
+        self.assertTrue(getattr(replay, "receipt_replayed", False))
+        self.assertEqual(SKUWarehouse.objects.filter(sku=sku, warehouse=wh).count(), 1)
+        self.assertEqual(_receipt_movements(po.code, sku).count(), 1)
+        self.assertEqual(_stock_qty(sku, wh), Decimal("12"))
 
 
 class GoodsReceiptConcurrencyTests(_ReceiptFixtureMixin, TransactionTestCase):

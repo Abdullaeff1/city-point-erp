@@ -1,5 +1,5 @@
 {% extends "portal/base.html" %}
-{% load i18n %}
+{% load i18n cp_nav %}
 {% block heading %}{% translate "Fakturalar" %}{% endblock %}
 {% block content %}
 <div class="cp-card" style="padding:16px 20px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:24px;">
@@ -29,7 +29,7 @@
     <tbody>
       {% for row in invoice_rows %}
       <tr{% if row.is_overdue %} style="color:var(--cp-danger, #b42318);"{% endif %}>
-        <td><a href="{% url 'portal:invoice_detail' row.invoice.code %}">{{ row.invoice.code }}</a></td>
+        <td>{% url 'portal:invoice_detail' row.invoice.code as inv_url %}<a href="{{ inv_url|with_from:request }}">{{ row.invoice.code }}</a></td>
         <td>{{ row.company_name }}</td>
         <td>{{ row.period_label|default:"—" }}</td>
         <td>{{ row.invoice.due_date|date:"d.m.Y"|default:"—" }}</td>

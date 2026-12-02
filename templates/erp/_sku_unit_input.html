@@ -1,0 +1,176 @@
+{% load i18n %}
+{# Typeahead combobox: filter as you type, Enter selects. Free typing still allowed. #}
+{% with list_id=unit_datalist_id|default:"sku-unit-choices" input_id=unit_input_id|default:"sku-unit" %}
+<div class="cp-combobox" data-sku-unit-combobox data-list-id="{{ list_id }}">
+  <input
+    class="cp-input"
+    name="unit"
+    id="{{ input_id }}"
+    maxlength="16"
+    value="{{ unit_value }}"
+    autocomplete="off"
+    role="combobox"
+    aria-autocomplete="list"
+    aria-expanded="false"
+    aria-controls="{{ list_id }}"
+    placeholder="{% translate 'məs. ədəd, litr, kiloqram' %}"
+  >
+  <ul
+    class="cp-combobox-list"
+    id="{{ list_id }}"
+    role="listbox"
+    hidden
+    data-empty="{% translate 'Tapılmadı — əl ilə yaza bilərsiniz' %}"
+  ></ul>
+</div>
+<p class="cp-meta mt-1">{% translate "Yazdıqca təkliflər açılır; Enter ilə seçin və ya əl ilə yazın." %}</p>
+{% with json_id=list_id|add:"-data" %}
+{{ sku_unit_payload|json_script:json_id }}
+{% endwith %}
+{% endwith %}
+<script>
+(function () {
+  if (window.__cpSkuUnitComboboxBound) return;
+  window.__cpSkuUnitComboboxBound = true;
+
+  function norm(s) {
+    return String(s || "")
+      .toLocaleLowerCase("az")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function readPayload(listId) {
+    var el = document.getElementById(listId + "-data");
+    if (!el) return [];
+    try {
+      var data = JSON.parse(el.textContent || "[]");
+      return Array.isArray(data) ? data : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function bind(root) {
+    var input = root.querySelector('input[name="unit"]');
+    var listId = root.getAttribute("data-list-id");
+    var list = listId ? document.getElementById(listId) : root.querySelector(".cp-combobox-list");
+    if (!input || !list || root.dataset.bound === "1") return;
+    root.dataset.bound = "1";
+
+    var units = readPayload(listId);
+    var active = -1;
+    var shown = [];
+
+    function scoreMatch(item, query) {
+      if (!query) return 1;
+      var fields = [item.value, item.label].concat(item.aliases || []);
+      var best = 0;
+      for (var i = 0; i < fields.length; i++) {
+        var n = norm(fields[i]);
+        if (!n) continue;
+        if (n.indexOf(query) === 0) best = Math.max(best, 3);
+        else if (n.indexOf(query) !== -1) best = Math.max(best, 2);
+      }
+      return best;
+    }
+
+    function render(q) {
+      var query = norm(q);
+      var ranked = [];
+      units.forEach(function (item) {
+        var score = scoreMatch(item, query);
+        if (score > 0) ranked.push({ item: item, score: score });
+      });
+      ranked.sort(function (a, b) {
+        if (b.score !== a.score) return b.score - a.score;
+        return norm(a.item.label).localeCompare(norm(b.item.label), "az");
+      });
+      shown = ranked.map(function (row) { return row.item; }).slice(0, 40);
+      if (active >= shown.length) active = shown.length - 1;
+      if (query && shown.length && active < 0) active = 0;
+
+      list.innerHTML = "";
+      if (!shown.length) {
+        var empty = document.createElement("li");
+        empty.className = "cp-combobox-empty";
+        empty.textContent = list.getAttribute("data-empty") || "";
+        list.appendChild(empty);
+        list.hidden = false;
+        input.setAttribute("aria-expanded", "true");
+        return;
+      }
+      shown.forEach(function (item, idx) {
+        var li = document.createElement("li");
+        li.setAttribute("role", "option");
+        li.textContent = item.label;
+        if (norm(item.value) === norm(input.value)) li.classList.add("is-selected");
+        if (idx === active) li.classList.add("is-active");
+        li.addEventListener("mousedown", function (e) {
+          e.preventDefault();
+          choose(item);
+        });
+        list.appendChild(li);
+      });
+      list.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+    }
+
+    function choose(item) {
+      input.value = item.value;
+      list.hidden = true;
+      active = -1;
+      input.setAttribute("aria-expanded", "false");
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    function hide() {
+      list.hidden = true;
+      active = -1;
+      input.setAttribute("aria-expanded", "false");
+    }
+
+    input.addEventListener("focus", function () {
+      active = norm(input.value).trim() ? 0 : -1;
+      render(input.value);
+    });
+    input.addEventListener("input", function () {
+      active = norm(input.value).trim() ? 0 : -1;
+      render(input.value);
+    });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (list.hidden) render(input.value);
+        if (!shown.length) return;
+        active = Math.min((active < 0 ? -1 : active) + 1, shown.length - 1);
+        render(input.value);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!shown.length) return;
+        active = Math.max(active - 1, 0);
+        render(input.value);
+      } else if (e.key === "Enter" && !list.hidden && shown.length && norm(input.value).trim()) {
+        var idx = active >= 0 && active < shown.length ? active : 0;
+        e.preventDefault();
+        choose(shown[idx]);
+      } else if (e.key === "Escape") {
+        hide();
+      }
+    });
+    document.addEventListener("click", function (e) {
+      if (!root.contains(e.target)) hide();
+    });
+  }
+
+  function initAll() {
+    document.querySelectorAll("[data-sku-unit-combobox]").forEach(bind);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initAll);
+  } else {
+    initAll();
+  }
+})();
+</script>

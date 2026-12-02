@@ -2,9 +2,7 @@
 {% load i18n %}
 {% block page_title %}{% translate "Təchizatçılar" %}{% endblock %}
 {% block heading %}{% translate "Təchizatçılar" %}{% endblock %}
-{% block back_trail %}
- · <a href="{% url 'erp:procurement' %}">{% translate "Satınalma" %}</a>
-{% endblock %}
+{% block back_trail %}{% endblock %}
 {% block content %}
 <div class="cp-card p-card mb-4">
   <form method="get" class="flex gap-2" style="flex-wrap:wrap;align-items:end;">
@@ -15,7 +13,7 @@
     <label>
       <span class="cp-meta">{% translate "Status" %}</span>
       <select class="cp-input" name="status">
-        <option value="">{% translate "Hamısı" %}</option>
+        <option value="all" {% if status == "all" %}selected{% endif %}>{% translate "Hamısı (tarixi daxil)" %}</option>
         {% for value, label in statuses %}
         <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>
         {% endfor %}

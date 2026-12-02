@@ -2,9 +2,7 @@
 {% load i18n l10n %}
 {% block page_title %}{{ po.code }}{% endblock %}
 {% block heading %}{{ po.code }}{% endblock %}
-{% block back_trail %}
- · <a href="{% url 'erp:procurement' %}">{% translate "Satınalma" %}</a>
-{% endblock %}
+{% block back_trail %}{% endblock %}
 {% block content %}
 <div class="cp-card p-card mb-4">
   <p class="cp-meta">

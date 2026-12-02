@@ -4,12 +4,11 @@
 {% block heading %}{{ opportunity.title }}{% endblock %}
 {% block content %}
 <div class="crm-opp-detail">
+  {% if opportunity.lead_id %}
   <p class="cp-meta mb-4">
-    <a href="{% url 'erp:crm_opportunities' %}">← {% translate "İmkanlar" %}</a>
-    {% if opportunity.lead_id %}
-    · <a href="{% url 'erp:crm_lead_detail' opportunity.lead_id %}">{% translate "Lid" %} #{{ opportunity.lead_id }}</a>
-    {% endif %}
+    <a href="{% url 'erp:crm_lead_detail' opportunity.lead_id %}">{% translate "Lid" %} #{{ opportunity.lead_id }}</a>
   </p>
+  {% endif %}
 
   <section class="crm-profile-header">
     <div class="crm-profile-header__top">

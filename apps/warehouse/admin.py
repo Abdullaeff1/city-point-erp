@@ -2,6 +2,7 @@ from django.contrib import admin
 
 from apps.warehouse.models import (
     SKU,
+    SKUWarehouse,
     Bin,
     Stock,
     StockMovement,
@@ -27,6 +28,13 @@ class BinAdmin(admin.ModelAdmin):
 class SKUAdmin(admin.ModelAdmin):
     list_display = ("code", "name", "unit", "reorder_level")
     search_fields = ("code", "name")
+
+
+@admin.register(SKUWarehouse)
+class SKUWarehouseAdmin(admin.ModelAdmin):
+    list_display = ("sku", "warehouse", "reorder_level", "created_at")
+    list_filter = ("warehouse",)
+    search_fields = ("sku__code", "sku__name", "warehouse__code")
 
 
 @admin.register(Stock)

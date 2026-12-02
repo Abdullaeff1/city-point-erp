@@ -4,6 +4,7 @@ from django.urls import include, path, re_path
 
 from apps.accounts.views import login_view, logout_view, post_login
 from apps.core.media_views import media_serve
+from apps.core.views_nav import portal_back
 from apps.tickets.views_attachments import ticket_attachment_download
 
 handler403 = "apps.accounts.views.permission_denied_view"
@@ -14,6 +15,7 @@ urlpatterns = [
     path("login/", login_view, name="login"),
     path("logout/", logout_view, name="logout"),
     path("go/", post_login, name="post_login"),
+    path("nav/back/", portal_back, name="portal_back"),
     path("accounts/", include("apps.accounts.urls")),
     path("portal/", include("apps.portal.urls")),
     path("security/", include("apps.security.urls")),

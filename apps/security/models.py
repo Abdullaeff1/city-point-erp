@@ -44,6 +44,32 @@ class DeviceStatus(models.TextChoices):
     FAULTY = "faulty", _("Nasaz")
 
 
+class FireEventType(models.TextChoices):
+    ALARM = "alarm", _("Yanğın alarmı")
+    FAULT = "fault", _("Nasazlıq")
+    RESTORE = "restore", _("Normala qayıdış")
+
+
+class FireAlarmEvent(models.Model):
+    external_id = models.CharField(max_length=160, unique=True)
+    event_type = models.CharField(max_length=8, choices=FireEventType.choices)
+    occurred_at = models.DateTimeField(db_index=True)
+    panel = models.CharField(max_length=80)
+    point_address = models.CharField(max_length=80, blank=True)
+    floor = models.CharField(max_length=40, blank=True)
+    office = models.CharField(max_length=120, blank=True)
+    message = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ["-occurred_at", "-pk"]
+
+
+class FireAlarmFeed(models.Model):
+    """Last successful panel read confirmed by the configured gateway."""
+
+    last_contact_at = models.DateTimeField()
+
+
 class SecurityFloorPlan(models.Model):
     title = models.CharField(max_length=200)
     floor = models.ForeignKey(

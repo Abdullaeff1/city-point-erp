@@ -58,6 +58,8 @@ class Phase4423ManualPRTests(TestCase):
         self.client.force_login(self.fm)
         form = self.client.get(reverse("erp:procurement_pr_create"))
         self.assertEqual(form.status_code, 200)
+        self.assertContains(form, 'data-unit="pcs"')
+        self.assertContains(form, "js-pr-unit")
         token = form.context["submit_token"]
         resp = self.client.post(
             reverse("erp:procurement_pr_create"),
@@ -95,6 +97,71 @@ class Phase4423ManualPRTests(TestCase):
         )
         self.assertEqual(PurchaseRequest.objects.count(), before)
 
+    def test_sku_line_unit_taken_from_catalog_not_posted(self):
+        """Selpak-style: qty 10 + wrong/empty posted unit → PR keeps SKU.unit (qutu)."""
+        napkin = SKU.objects.create(
+            code="SELPAK-100",
+            name="Selpak salfet, 100 ədədlik qutu",
+            unit="qutu",
+            reorder_level=0,
+        )
+        cleaner = SKU.objects.create(
+            code="CLEAN-1L",
+            name="Yuyucu vasitə",
+            unit="litr",
+            reorder_level=0,
+        )
+        self.client.force_login(self.fm)
+        form = self.client.get(reverse("erp:procurement_pr_create"))
+        self.assertContains(form, 'data-unit="qutu"')
+        self.assertContains(form, "Selpak salfet")
+        token = form.context["submit_token"]
+        resp = self.client.post(
+            reverse("erp:procurement_pr_create"),
+            {
+                "title": "Salfet və yuyucu",
+                "submit_token": token,
+                "line_sku_0": str(napkin.pk),
+                "line_description_0": "",
+                "line_qty_0": "10",
+                "line_unit_0": "pcs",  # tampered / stale browser value
+                "line_sku_1": str(cleaner.pk),
+                "line_description_1": "",
+                "line_qty_1": "2",
+                "line_unit_1": "",  # empty posted — still take litr from SKU
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        pr = PurchaseRequest.objects.get(title="Salfet və yuyucu")
+        lines = list(pr.lines.order_by("id"))
+        self.assertEqual(len(lines), 2)
+        self.assertEqual(lines[0].sku_id, napkin.pk)
+        self.assertEqual(lines[0].qty, Decimal("10"))
+        self.assertEqual(lines[0].unit, "qutu")
+        self.assertEqual(lines[1].sku_id, cleaner.pk)
+        self.assertEqual(lines[1].unit, "litr")
+
+        detail = self.client.get(reverse("erp:procurement_pr_detail", kwargs={"code": pr.code}))
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, "10")
+        self.assertContains(detail, "qutu")
+        self.assertContains(detail, "litr")
+
+        # Service path: SKU unit wins over explicit wrong unit
+        pr2 = ProcurementService.create_manual_pr(
+            actor=self.fm,
+            title="Service unit lock",
+            lines=[
+                {
+                    "sku_id": napkin.pk,
+                    "description": "x",
+                    "qty": "3",
+                    "unit": "ədəd",
+                }
+            ],
+        )
+        self.assertEqual(pr2.lines.get().unit, "qutu")
+
     def test_empty_and_invalid_lines_rejected(self):
         with self.assertRaises(DomainError):
             ProcurementService.create_manual_pr(actor=self.fm, title="X", lines=[])
@@ -120,8 +187,11 @@ class Phase4423ManualPRTests(TestCase):
         pr.refresh_from_db()
         self.assertEqual(pr.status, PRStatus.SUBMITTED)
 
+        # New rule: no process AR; SUBMITTED is operable. Legacy helper is a no-op.
         approve_pr_via_management(pr, actor=self.admin)
-        self.assertEqual(pr.status, PRStatus.APPROVED)
+        self.assertEqual(pr.status, PRStatus.SUBMITTED)
+        rfq = ProcurementService.create_rfq_from_pr(pr, actor=self.admin)
+        self.assertTrue(rfq.code.startswith("RFQ-"))
 
     def test_accountant_cannot_create_pr(self):
         self.client.force_login(self.acct)
@@ -243,7 +313,10 @@ class Phase4423POAndRFQTests(TestCase):
         with self.assertRaises(DomainError):
             ProcurementService.receive_po(po, warehouse=self.wh, actor=self.admin)
 
-    def test_rfq_quote_select_creates_po(self):
+    def test_rfq_line_award_creates_po(self):
+        from apps.procurement.models import RFQDispatchChannel
+        from apps.procurement.tests.support import approve_all_pending_commitments
+
         pr = ProcurementService.create_manual_pr(
             actor=self.admin,
             title="RFQ path",
@@ -251,14 +324,45 @@ class Phase4423POAndRFQTests(TestCase):
         )
         approve_pr_via_management(pr, actor=self.admin)
         rfq = ProcurementService.create_rfq_from_pr(pr, actor=self.admin)
-        quote = ProcurementService.add_rfq_quote(
-            rfq, supplier_party=self.supplier, unit_price="15.50", actor=self.admin
+        line = pr.lines.get()
+        ProcurementService.invite_supplier_to_rfq(
+            rfq,
+            supplier_party=self.supplier,
+            line_specs=[{"pr_line_id": line.pk, "qty": "2"}],
+            actor=self.admin,
+            dispatch_channel=RFQDispatchChannel.EMAIL,
+            dispatch_ref="p4423",
+            mark_dispatched=True,
         )
-        po = issue_quote_po(quote, actor=self.admin)
+        quote = ProcurementService.add_rfq_quote_lines(
+            rfq,
+            supplier_party=self.supplier,
+            actor=self.admin,
+            line_responses=[
+                {
+                    "pr_line_id": line.pk,
+                    "response_status": "quoted",
+                    "unit_price": "15.50",
+                    "qty": "2",
+                    "vat_rate": "0",
+                    "price_includes_vat": True,
+                }
+            ],
+        )
+        ql = quote.lines.get()
+        ProcurementService.award_pr_lines(
+            pr,
+            [{"pr_line_id": line.pk, "quote_line_id": ql.pk, "qty": "2"}],
+            actor=self.admin,
+        )
+        first = ProcurementService.create_pos_from_awards(pr, actor=self.admin)
+        self.assertEqual(first[0].status, "awaiting_financial_approval")
+        approve_all_pending_commitments(pr)
+        issued = ProcurementService.create_pos_from_awards(pr, actor=self.admin)
+        self.assertEqual(issued[0].status, "issued")
+        po = issued[0].po
         self.assertEqual(po.supplier_party_id, self.supplier.pk)
         self.assertEqual(po.lines.get().unit_price, Decimal("15.50"))
-        quote.refresh_from_db()
-        self.assertTrue(quote.is_selected)
 
     def test_ui_create_po_with_supplier(self):
         pr = ProcurementService.create_manual_pr(
@@ -268,6 +372,8 @@ class Phase4423POAndRFQTests(TestCase):
         )
         approve_pr_via_management(pr, actor=self.admin)
         self.client.force_login(self.admin)
+        detail = self.client.get(reverse("erp:procurement_pr_detail", kwargs={"code": pr.code}))
+        self.assertNotContains(detail, 'value="create_po"')
         resp = self.client.post(
             reverse("erp:procurement_pr_detail", kwargs={"code": pr.code}),
             {
@@ -276,4 +382,10 @@ class Phase4423POAndRFQTests(TestCase):
             },
         )
         self.assertEqual(resp.status_code, 302)
-        self.assertTrue(PurchaseOrder.objects.filter(pr=pr, supplier_party=self.supplier).exists())
+        self.assertFalse(PurchaseOrder.objects.filter(pr=pr, supplier_party=self.supplier).exists())
+        rfq_resp = self.client.post(
+            reverse("erp:procurement_pr_detail", kwargs={"code": pr.code}),
+            {"action": "create_rfq"},
+        )
+        self.assertEqual(rfq_resp.status_code, 302)
+        self.assertTrue(pr.rfqs.exists())

@@ -1,7 +1,7 @@
 {% extends "finance/base.html" %}
 {% load i18n %}
 {% block heading %}{{ invoice.code }}{% endblock %}
-{% block back_trail %} · <a href="{% url 'finance:payables' %}">{% translate "Podratçı fakturaları" %}</a>{% endblock %}
+{% block back_trail %}{% endblock %}
 {% block content %}
 <div class="cp-card p-card mb-4">
   <div class="flex gap-3" style="flex-wrap:wrap;">
@@ -144,7 +144,18 @@
   <form method="post">{% csrf_token %}<input type="hidden" name="action" value="recognize"><button class="cp-btn" type="submit" {% if recognition_block %}disabled title="{{ recognition_block }}"{% endif %}>{% translate "AP tanı (JE)" %}</button></form>
   {% if recognition_block %}<p class="cp-meta" style="flex:1 1 100%;">{{ recognition_block }}</p>{% endif %}
   {% endif %}
-  {% if invoice.status == "recognized" and not pending_supplier_payment and authorizable_amount > 0 %}
+  {% if invoice.status == "recognized" and commitment_pay_headroom and commitment_pay_headroom > 0 %}
+  <form method="post" class="flex gap-2" style="flex-wrap:wrap;align-items:flex-end;">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="settle_under_commitment">
+    <label><span class="cp-meta">{% translate "Ödəniş məbləği" %}</span><input class="cp-input mt-1" name="amount" value="{% if authorizable_amount < commitment_pay_headroom %}{{ authorizable_amount }}{% else %}{{ commitment_pay_headroom }}{% endif %}" required></label>
+    <label><span class="cp-meta">{% translate "Settlement tarixi" %}</span><input class="cp-input mt-1" type="date" name="paid_at" required></label>
+    <label><span class="cp-meta">{% translate "Bank ref (sübut)" %}</span><input class="cp-input mt-1" name="reference" required placeholder="TRX-…"></label>
+    <label><span class="cp-meta">{% translate "Metod" %}</span><input class="cp-input mt-1" name="method" value="bank"></label>
+    <button class="cp-btn" type="submit">{% translate "Öhdəlik üzrə ödəniş qeyd et" %}</button>
+  </form>
+  <p class="cp-meta" style="flex:1 1 100%;">{% translate "Rəhbərlik alış təsdiqi ödəniş səlahiyyəti verir — ikinci sorğu yoxdur. Qalan hədd" %}: {{ commitment_pay_headroom }} {{ invoice.currency }}</p>
+  {% elif invoice.status == "recognized" and not pending_supplier_payment and authorizable_amount > 0 %}
   <form method="post" class="flex gap-2" style="flex-wrap:wrap;align-items:flex-end;">
     {% csrf_token %}
     <input type="hidden" name="action" value="request_pay">

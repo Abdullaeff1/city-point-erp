@@ -163,14 +163,11 @@ class LineSourcingService:
         mark_dispatched: bool = False,
     ) -> RFQInvitation:
         from apps.audit.services import log_action
-        from apps.parties.models import PartyRoleCode
 
         if actor is not None:
             ProcurementService.assert_can_edit_procurement(actor)
         ProcurementService.require(rfq.pr_id, "RFQ Purchase Request-ə bağlı deyil.")
-        ProcurementService.require(supplier_party is not None, "Podratçı seçilməlidir.")
-        if not supplier_party.roles.filter(role=PartyRoleCode.SUPPLIER).exists():
-            raise DomainError("Seçilmiş party podratçı deyil.")
+        ProcurementService.assert_active_supplier(supplier_party)
 
         pr = PurchaseRequest.objects.select_for_update().get(pk=rfq.pr_id)
         pr_lines = {ln.pk: ln for ln in pr.lines.all()}
@@ -269,13 +266,10 @@ class LineSourcingService:
         invitation: RFQInvitation | None = None,
     ) -> RFQQuote:
         from apps.audit.services import log_action
-        from apps.parties.models import PartyRoleCode
 
         if actor is not None:
             ProcurementService.assert_can_edit_procurement(actor)
-        ProcurementService.require(supplier_party is not None, "Podratçı seçilməlidir.")
-        if not supplier_party.roles.filter(role=PartyRoleCode.SUPPLIER).exists():
-            raise DomainError("Seçilmiş party podratçı deyil.")
+        ProcurementService.assert_active_supplier(supplier_party)
 
         inv = invitation
         if inv is None:
@@ -474,8 +468,13 @@ class LineSourcingService:
             ProcurementService.assert_can_edit_procurement(actor)
         locked = PurchaseRequest.objects.select_for_update().get(pk=pr.pk)
         ProcurementService.require(
-            locked.status in {PRStatus.APPROVED, PRStatus.ORDERED},
-            "Yalnız təsdiqlənmiş PR üçün mükafat.",
+            locked.status != PRStatus.REJECTED,
+            "Rədd edilmiş PR üzərində mükafat verilə bilməz.",
+        )
+        ProcurementService.require(
+            locked.status
+            in {PRStatus.SUBMITTED, PRStatus.APPROVED, PRStatus.ORDERED},
+            "Yalnız göndərilmiş/təsdiqlənmiş PR üçün mükafat.",
         )
         if not selections:
             raise DomainError("Ən azı bir sətir seçilməlidir.")
@@ -535,6 +534,7 @@ class LineSourcingService:
                     "Vergi bazası naməlumdur — Finance qaydası / Management öhdəliyi tələb olunur."
                 )
             supplier = quote_line.quote.supplier_party
+            ProcurementService.assert_active_supplier(supplier)
             existing = (
                 PRLineAward.objects.select_for_update()
                 .filter(
@@ -654,6 +654,7 @@ class LineSourcingService:
             for a in awards:
                 by_supplier.setdefault(a.supplier_party_id, []).append(a)
 
+            awaiting_groups: list[list[PRLineAward]] = []
             for supplier_id, group in by_supplier.items():
                 name = group[0].supplier_party.display_name
                 if all(a.po_line_id for a in group):
@@ -679,13 +680,7 @@ class LineSourcingService:
                         for k in ("limit", "öhdəlik", "management", "təsdiq")
                     )
                     if needs_fin:
-                        # Persist commitment outside rolled-back savepoint
-                        try:
-                            cls.escalate_awards_commitment(
-                                locked, group, actor=actor
-                            )
-                        except DomainError:
-                            pass
+                        awaiting_groups.append(group)
                         outcomes.append(
                             SupplierPOOutcome(
                                 supplier_id=supplier_id,
@@ -703,6 +698,19 @@ class LineSourcingService:
                                 message=msg,
                             )
                         )
+            # One Management decision for all suppliers awaiting approval on this attempt.
+            if awaiting_groups:
+                try:
+                    if len(awaiting_groups) == 1:
+                        cls.escalate_awards_commitment(
+                            locked, awaiting_groups[0], actor=actor
+                        )
+                    else:
+                        cls.escalate_multi_supplier_awards_commitment(
+                            locked, awaiting_groups, actor=actor
+                        )
+                except DomainError:
+                    pass
         return outcomes
 
     @classmethod
@@ -736,6 +744,26 @@ class LineSourcingService:
 
         supplier = awards[0].supplier_party
         limit = ProcurementService.approval_limit_for(actor)
+        line_rows = []
+        for a in awards:
+            pr_line = a.pr_line
+            line_rows.append(
+                {
+                    "pr_line_id": a.pr_line_id,
+                    "quote_line_id": a.quote_line_id,
+                    "description": getattr(pr_line, "description", "") or "",
+                    "unit": getattr(pr_line, "unit", "") or "",
+                    "qty": format(Decimal(str(a.qty)), "f"),
+                    "unit_price": format(
+                        _quantize_money(Decimal(str(a.unit_price))), "f"
+                    ),
+                    "vat_rate": format(Decimal(str(a.vat_rate)), "f")
+                    if a.vat_rate is not None
+                    else "",
+                    "price_includes_vat": a.price_includes_vat,
+                    "line_gross": format(award_amounts(a)["gross"] or Decimal("0"), "f"),
+                }
+            )
         return ApprovalService.request(
             workflow_code=WF_PROCUREMENT_COMMITMENT,
             requested_by=actor,
@@ -743,7 +771,10 @@ class LineSourcingService:
             payload={
                 "pr_id": pr.pk,
                 "code": pr.code,
+                "title": pr.title,
+                "purchase_reason": (pr.notes or pr.title or "")[:500],
                 "supplier_id": supplier.pk,
+                "supplier_name": supplier.display_name,
                 "quote_id": awards[0].quote_line.quote_id,
                 "unit_price": format(
                     _quantize_money(Decimal(str(awards[0].unit_price))), "f"
@@ -755,10 +786,59 @@ class LineSourcingService:
                 "tax_basis": "per_line",
                 "fingerprint": fingerprint,
                 "award_ids": [a.pk for a in awards],
-                "lines": [
+                "lines": line_rows,
+                "escalation_reason": reason,
+                "limit_amount": str(limit.max_amount) if limit else "",
+                "limit_currency": _SUPPORTED_CURRENCY if limit else "",
+                "source": pr.source,
+                **ProcurementService._new_rule_commitment_flags(),
+            },
+        )
+
+    @classmethod
+    @transaction.atomic
+    def escalate_multi_supplier_awards_commitment(
+        cls,
+        pr: PurchaseRequest,
+        award_groups: list[list[PRLineAward]],
+        *,
+        actor=None,
+        reason: str = "over_limit",
+    ):
+        """One Management decision covering several suppliers' award shares."""
+        from apps.workflows.services import ApprovalService
+        from apps.workflows.models import ApprovalStatus
+
+        if not award_groups:
+            raise DomainError("Öhdəlik üçün mükafat qrupu yoxdur.")
+        # Idempotent: if every group's fingerprint already pending/approved, reuse.
+        slices = []
+        total = Decimal("0")
+        for group in award_groups:
+            assessed = cls.assess_awards_amount(group)
+            if not assessed.is_known:
+                raise DomainError(
+                    ProcurementService._escalation_message(
+                        assessed.reason or "amount_unknown"
+                    )
+                )
+            fp = cls.award_commitment_fingerprint(group)
+            existing = ProcurementService.find_matching_commitment(
+                pr, fingerprint=fp, status=ApprovalStatus.PENDING
+            )
+            if existing is not None and not (existing.payload or {}).get("suppliers"):
+                # Legacy single-supplier pending already covers this group.
+                continue
+            supplier = group[0].supplier_party
+            line_rows = []
+            for a in group:
+                pr_line = a.pr_line
+                line_rows.append(
                     {
                         "pr_line_id": a.pr_line_id,
                         "quote_line_id": a.quote_line_id,
+                        "description": getattr(pr_line, "description", "") or "",
+                        "unit": getattr(pr_line, "unit", "") or "",
                         "qty": format(Decimal(str(a.qty)), "f"),
                         "unit_price": format(
                             _quantize_money(Decimal(str(a.unit_price))), "f"
@@ -767,13 +847,77 @@ class LineSourcingService:
                         if a.vat_rate is not None
                         else "",
                         "price_includes_vat": a.price_includes_vat,
+                        "line_gross": format(
+                            award_amounts(a)["gross"] or Decimal("0"), "f"
+                        ),
                     }
-                    for a in awards
-                ],
+                )
+            slices.append(
+                {
+                    "supplier_id": supplier.pk,
+                    "supplier_name": supplier.display_name,
+                    "quote_id": group[0].quote_line.quote_id,
+                    "unit_price": format(
+                        _quantize_money(Decimal(str(group[0].unit_price))), "f"
+                    ),
+                    "amount": str(assessed.amount),
+                    "currency": assessed.currency,
+                    "fingerprint": fp,
+                    "award_ids": [a.pk for a in group],
+                    "lines": line_rows,
+                    "payment_consumed": "0.00",
+                }
+            )
+            total += assessed.amount
+
+        if not slices:
+            # All groups already have a pending single-supplier commitment.
+            return ProcurementService.find_matching_commitment(
+                pr,
+                fingerprint=cls.award_commitment_fingerprint(award_groups[0]),
+                status=ApprovalStatus.PENDING,
+            )
+
+        bundle_fp = hashlib.sha256(
+            json.dumps(
+                [s["fingerprint"] for s in slices],
+                separators=(",", ":"),
+            ).encode("utf-8")
+        ).hexdigest()[:40]
+        existing_bundle = ProcurementService.find_matching_commitment(
+            pr, fingerprint=bundle_fp, status=ApprovalStatus.PENDING
+        )
+        if existing_bundle is not None:
+            return existing_bundle
+
+        limit = ProcurementService.approval_limit_for(actor)
+        first = slices[0]
+        return ApprovalService.request(
+            workflow_code=WF_PROCUREMENT_COMMITMENT,
+            requested_by=actor,
+            entity=pr,
+            payload={
+                "pr_id": pr.pk,
+                "code": pr.code,
+                "title": pr.title,
+                "purchase_reason": (pr.notes or pr.title or "")[:500],
+                "supplier_id": first["supplier_id"],
+                "supplier_name": first["supplier_name"],
+                "quote_id": first.get("quote_id"),
+                "unit_price": first["unit_price"],
+                "amount": str(_quantize_money(total)),
+                "currency": _SUPPORTED_CURRENCY,
+                "amount_basis": "rfq_quote_lines_gross",
+                "decision_scope": "process_and_amount",
+                "tax_basis": "per_line",
+                "fingerprint": bundle_fp,
+                "suppliers": slices,
+                "lines": first["lines"],
                 "escalation_reason": reason,
                 "limit_amount": str(limit.max_amount) if limit else "",
                 "limit_currency": _SUPPORTED_CURRENCY if limit else "",
                 "source": pr.source,
+                **ProcurementService._new_rule_commitment_flags(),
             },
         )
 
@@ -786,13 +930,11 @@ class LineSourcingService:
         actor=None,
     ) -> SupplierPOOutcome:
         from apps.audit.services import log_action
-        from apps.parties.models import PartyRoleCode
         from apps.workflows.models import ApprovalRequest, ApprovalStatus
 
         supplier = awards[0].supplier_party
         name = supplier.display_name
-        if not supplier.roles.filter(role=PartyRoleCode.SUPPLIER).exists():
-            raise DomainError("Seçilmiş party podratçı deyil.")
+        ProcurementService.assert_active_supplier(supplier)
 
         assessed = cls.assess_awards_amount(awards)
         fingerprint = cls.award_commitment_fingerprint(awards)
@@ -814,13 +956,23 @@ class LineSourcingService:
                 ProcurementService._escalation_message("over_limit")
             )
 
-        ceiling = ProcurementService.verified_spending_ceiling(commitment.payload)
+        payload = commitment.payload or {}
+        slice_ceiling = ProcurementService.payment_ceiling_for_supplier(
+            payload, supplier_id=supplier.pk
+        )
+        ceiling = slice_ceiling
+        if ceiling is None:
+            ceiling = ProcurementService.verified_spending_ceiling(payload)
         if ceiling is not None and assessed.amount > ceiling:
             raise DomainError(
                 f"Təsdiq olunmuş öhdəlik limiti aşılır "
                 f"({assessed.amount} > {ceiling} AZN)."
             )
-        if (commitment.payload or {}).get("fingerprint") != fingerprint:
+        top_fp = payload.get("fingerprint") or ""
+        slice_fps = {
+            (s.get("fingerprint") or "") for s in (payload.get("suppliers") or [])
+        }
+        if top_fp != fingerprint and fingerprint not in slice_fps:
             raise DomainError(
                 "Təsdiqlənmiş təklif şərtləri dəyişib — yeni Management təsdiqi tələb olunur."
             )
@@ -852,6 +1004,7 @@ class LineSourcingService:
             supplier_party=supplier,
             status=POStatus.SENT,
             pr=pr,
+            source_po_id=pr.source_po_id,
             ordered_at=timezone.localdate(),
         )
         for a in awards:
@@ -869,17 +1022,17 @@ class LineSourcingService:
             locked_award.save(update_fields=["po_line"])
             a.po_line = po_line
 
-        if pr.status == PRStatus.APPROVED:
+        if pr.status in {PRStatus.APPROVED, PRStatus.SUBMITTED}:
             pr.status = PRStatus.ORDERED
             pr.save(update_fields=["status"])
 
         if commitment is not None:
-            locked_c = ApprovalRequest.objects.select_for_update().get(pk=commitment.pk)
-            payload = dict(locked_c.payload or {})
-            if not payload.get("consumed_po_id"):
-                payload["consumed_po_id"] = po.pk
-                locked_c.payload = payload
-                locked_c.save(update_fields=["payload", "updated_at"])
+            ProcurementService._mark_commitment_consumed(
+                commitment,
+                po,
+                fingerprint=fingerprint,
+                supplier_id=supplier.pk,
+            )
 
         log_action(
             action="procurement.po.create_from_awards",

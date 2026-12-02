@@ -105,6 +105,40 @@ class WorkOrder(models.Model):
         return self.code
 
 
+class WorkOrderMaterialLine(models.Model):
+    """Structured fulfilment need: SKU + required qty (catalogue unit)."""
+
+    work_order = models.ForeignKey(
+        WorkOrder,
+        on_delete=models.CASCADE,
+        related_name="material_requirements",
+    )
+    sku = models.ForeignKey(
+        "warehouse.SKU",
+        on_delete=models.PROTECT,
+        related_name="work_order_requirements",
+    )
+    required_qty = models.DecimalField(max_digits=14, decimal_places=3)
+    notes = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["work_order", "sku"],
+                name="uniq_wo_material_sku",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.work_order_id}:{self.sku_id}"
+
+    @property
+    def unit(self) -> str:
+        return getattr(self.sku, "unit", None) or "ədəd"
+
+
 class CostLineKind(models.TextChoices):
     MATERIAL = "material", _("Material")
     LABOR = "labor", _("İşçilik")

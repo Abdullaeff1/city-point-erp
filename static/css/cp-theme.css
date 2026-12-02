@@ -360,6 +360,42 @@ html[lang="az"] .cp-nav-label {
   color: var(--cp-text-muted);
 }
 
+.cp-portal-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 6px 10px 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--cp-border);
+  background: var(--cp-surface);
+  color: var(--cp-text);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+  min-height: 40px;
+  min-width: 44px;
+  line-height: 1;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cp-portal-back:hover {
+  background: var(--cp-bg);
+  color: var(--cp-text);
+  text-decoration: none;
+}
+
+.cp-portal-back:focus-visible {
+  outline: 3px solid var(--cp-focus-ring, #328aa2);
+  outline-offset: 2px;
+}
+
+[data-theme="dark"] .cp-portal-back {
+  background: var(--cp-surface);
+  border-color: var(--cp-border);
+  color: var(--cp-text);
+}
+
 .cp-content {
   padding: 20px clamp(16px, 2.5vw, 28px) 40px;
 }

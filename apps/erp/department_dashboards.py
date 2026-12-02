@@ -6,7 +6,6 @@ Shared shape returned by each builder:
 
 from __future__ import annotations
 
-from django.db.models import F
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -268,7 +267,10 @@ def _supply_action_queues(user) -> list[dict]:
                 "accent": "green",
             }
         )
-        partial = PurchaseOrder.objects.filter(status=POStatus.PARTIAL).count()
+        # Purchase-centric desk only surfaces child POs that still have a parent PR.
+        partial = PurchaseOrder.objects.filter(
+            status=POStatus.PARTIAL, pr_id__isnull=False
+        ).count()
         queues.append(
             {
                 "label": _("Qismən qəbul edilmiş sifarişlər"),
@@ -406,12 +408,9 @@ def build_procurement_dashboard(user) -> dict:
         status__in=(POStatus.RECEIVED, POStatus.CLOSED, POStatus.CANCELLED)
     ).count()
 
-    low_stock = (
-        Stock.objects.select_related("sku")
-        .filter(sku__reorder_level__gt=0)
-        .filter(quantity__lte=F("sku__reorder_level"))
-        .count()
-    )
+    from apps.warehouse.services import low_stock_count
+
+    low_stock = low_stock_count()
     stock_rows = Stock.objects.count()
 
     board["kpis"] = [

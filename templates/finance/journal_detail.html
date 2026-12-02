@@ -2,10 +2,6 @@
 {% load i18n %}
 {% block heading %}{{ entry.code }}{% endblock %}
 {% block content %}
-<p class="cp-meta mb-3" style="margin-top:-8px;">
-  <a href="{% url 'finance:journals' %}">← {% translate "Jurnal" %}</a>
-</p>
-
 <div class="cp-card p-card mb-4">
   <div class="flex gap-3" style="flex-wrap:wrap;">
     <div style="flex:1 1 140px;">

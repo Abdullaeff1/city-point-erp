@@ -29,7 +29,6 @@ from apps.procurement.tests.support import (
     approve_all_pending_commitments,
     approve_pending_commitment,
     approve_pr_via_management,
-    issue_quote_po,
 )
 from apps.rbac.services import grant_user_permission, seed_rbac_catalog
 from apps.warehouse.models import SKU, Stock, Warehouse
@@ -482,10 +481,11 @@ class LineLevelSourcingAcceptanceTests(TestCase):
             ],
             actor=self.fm,
         )
-        # Mandatory Management approval: first pass escalates both suppliers.
-        first = ProcurementService.create_pos_from_awards(pr, actor=self.fm)
-        self.assertTrue(all(o.status == "awaiting_financial_approval" for o in first))
-        # Management approves only B's commitment (C stays pending).
+        # Escalate B alone first (supplier filter) so C stays without approval.
+        first_b = ProcurementService.create_pos_from_awards(
+            pr, actor=self.fm, supplier_ids=[self.sup_b.pk]
+        )
+        self.assertEqual(first_b[0].status, "awaiting_financial_approval")
         pending_b = [
             r
             for r in ApprovalRequest.objects.filter(
@@ -494,6 +494,7 @@ class LineLevelSourcingAcceptanceTests(TestCase):
                 entity_id=pr.pk,
             )
             if (r.payload or {}).get("supplier_id") == self.sup_b.pk
+            and not (r.payload or {}).get("suppliers")
         ]
         self.assertEqual(len(pending_b), 1)
         ApprovalService.decide(
@@ -632,9 +633,11 @@ class LineLevelSourcingAcceptanceTests(TestCase):
                 actor=self.fm,
             )
 
-        # Approve A only → issue A
-        first = ProcurementService.create_pos_from_awards(pr, actor=self.fm)
-        self.assertTrue(all(o.status == "awaiting_financial_approval" for o in first))
+        # Escalate A alone → approve → issue A (B remains unissued).
+        first = ProcurementService.create_pos_from_awards(
+            pr, actor=self.fm, supplier_ids=[self.sup_a.pk]
+        )
+        self.assertEqual(first[0].status, "awaiting_financial_approval")
         pending_a = ApprovalRequest.objects.filter(
             workflow_code=WF_PROCUREMENT_COMMITMENT,
             status=ApprovalStatus.PENDING,
@@ -642,7 +645,9 @@ class LineLevelSourcingAcceptanceTests(TestCase):
         )
         for req in pending_a:
             payload = req.payload or {}
-            if payload.get("supplier_id") == self.sup_a.pk:
+            if payload.get("supplier_id") == self.sup_a.pk and not payload.get(
+                "suppliers"
+            ):
                 ApprovalService.decide(
                     req, approved=True, decided_by=self.mgmt, comment="A only"
                 )
@@ -669,7 +674,11 @@ class LineLevelSourcingAcceptanceTests(TestCase):
                 line_qtys={line.pk: "1"},
             )
 
-        # Approve + issue B
+        # Escalate + approve + issue B
+        first_b = ProcurementService.create_pos_from_awards(
+            pr, actor=self.fm, supplier_ids=[self.sup_b.pk]
+        )
+        self.assertEqual(first_b[0].status, "awaiting_financial_approval")
         approve_all_pending_commitments(pr, mgmt=self.mgmt)
         issued_b = ProcurementService.create_pos_from_awards(
             pr, actor=self.fm, supplier_ids=[self.sup_b.pk]
@@ -723,10 +732,10 @@ class LineLevelSourcingAcceptanceTests(TestCase):
         progress = ProcurementService.pr_qty_progress(pr)[0]
         self.assertEqual(progress["outstanding_receipt"], Decimal("0"))
 
-        # Legacy header path still works on a fresh PR without line awards
+        # Whole-RFQ (legacy) price path is retired — service refuses new header quotes/POs
         pr2 = ProcurementService.create_manual_pr(
             actor=self.fm,
-            title="LLS header",
+            title="LLS header retired",
             lines=[
                 {
                     "sku_id": self.skus[0].pk,
@@ -738,22 +747,29 @@ class LineLevelSourcingAcceptanceTests(TestCase):
         )
         approve_pr_via_management(pr2, actor=self.admin)
         rfq2 = ProcurementService.create_rfq_from_pr(pr2, actor=self.fm)
-        q = ProcurementService.add_rfq_quote(
-            rfq2, supplier_party=self.sup_a, unit_price="10", actor=self.fm
+        with self.assertRaises(DomainError) as ctx_hdr:
+            ProcurementService.add_rfq_quote(
+                rfq2, supplier_party=self.sup_a, unit_price="10", actor=self.fm
+            )
+        self.assertEqual(
+            str(ctx_hdr.exception), ProcurementService.HEADER_QUOTE_RETIRED_MSG
         )
-        assessed = ProcurementService.assess_quote_amount(q, pr2)
-        self.assertEqual(assessed.amount, Decimal("50.00"))
-        po = issue_quote_po(q, actor=self.admin)
-        self.assertEqual(po.status, POStatus.SENT)
+        from apps.procurement.models import RFQQuote
 
-        # With active awards, header select blocked
+        hist_q = RFQQuote.objects.create(
+            rfq=rfq2, supplier_party=self.sup_a, unit_price=Decimal("10")
+        )
+        with self.assertRaises(DomainError):
+            ProcurementService.select_rfq_quote_and_create_po(hist_q, actor=self.admin)
+
+        # With active awards, free qty remains reserved from direct PO
         pr3 = ProcurementService.create_manual_pr(
             actor=self.fm,
-            title="Award vs header",
+            title="Award vs free qty",
             lines=[
                 {
                     "sku_id": self.skus[1].pk,
-                    "description": "Block header",
+                    "description": "Block free",
                     "qty": "3",
                     "unit": "pcs",
                 }
@@ -789,11 +805,6 @@ class LineLevelSourcingAcceptanceTests(TestCase):
             [{"pr_line_id": line3.pk, "quote_line_id": q3.lines.get().pk}],
             actor=self.fm,
         )
-        header_q = ProcurementService.add_rfq_quote(
-            rfq3, supplier_party=self.sup_a, unit_price="1", actor=self.fm
-        )
-        with self.assertRaises(DomainError):
-            ProcurementService.select_rfq_quote_and_create_po(header_q, actor=self.admin)
         # Direct PO also cannot consume reserved award qty
         with self.assertRaises(DomainError) as ctx_free:
             ProcurementService.create_po_from_pr(
@@ -920,6 +931,7 @@ class LineSplitConcurrencyTests(TransactionTestCase):
 
     def test_concurrent_award_and_direct_po_serialize(self):
         import threading
+        from django.db import connections
 
         pr = ProcurementService.create_manual_pr(
             actor=self.fm,
@@ -972,6 +984,8 @@ class LineSplitConcurrencyTests(TransactionTestCase):
                 results.append("award")
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"award:{exc}")
+            finally:
+                connections.close_all()
 
         def direct_po():
             try:
@@ -987,6 +1001,8 @@ class LineSplitConcurrencyTests(TransactionTestCase):
                 results.append("po")
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"po:{exc}")
+            finally:
+                connections.close_all()
 
         t1 = threading.Thread(target=award_half)
         t2 = threading.Thread(target=direct_po)

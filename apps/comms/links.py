@@ -248,6 +248,27 @@ def notification_target_url(note, ticket, user, namespace: str, *, company_ids=N
         if namespace == "erp":
             return reverse("erp:procurement")
     if key.startswith("warehouse.issue.") and namespace == "erp":
+        # warehouse.issue.confirm.{issue_id} → WO detail when the recipient may view it.
+        from apps.maintenance.access import can_view_work_order
+        from apps.warehouse.models import WarehouseIssue
+
+        parts = key.split(".")
+        issue_id = None
+        if len(parts) >= 4 and parts[2] == "confirm":
+            try:
+                issue_id = int(parts[3])
+            except (TypeError, ValueError):
+                issue_id = None
+        if issue_id:
+            issue = (
+                WarehouseIssue.objects.select_related("work_order")
+                .filter(pk=issue_id)
+                .first()
+            )
+            wo = getattr(issue, "work_order", None) if issue is not None else None
+            if wo is not None and can_view_work_order(user, wo):
+                return reverse("erp:work_order_detail", kwargs={"code": wo.code})
+            # Access revoked / orphan without view rights — safe list fallback (no disclosure).
         return reverse("erp:work_orders")
     if key.startswith("visitor.checked_in.") and namespace == "portal":
         return reverse("portal:guests")

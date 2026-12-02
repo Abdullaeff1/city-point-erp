@@ -1,11 +1,12 @@
 {% extends "erp/base.html" %}
-{% load i18n %}
+{% load i18n cp_nav %}
 {% block page_title %}{% translate "İş sifarişləri" %}{% endblock %}
 {% block heading %}{% translate "İş sifarişləri" %}{% endblock %}
 {% block content %}
 <p class="mb-3 flex gap-2" style="flex-wrap:wrap">
   {% if can_create_wo %}
-  <a class="cp-btn" href="{% url 'erp:work_order_create' %}"><i data-lucide="plus" width="16" height="16"></i> {% translate "Yeni iş tapşırığı" %}</a>
+  {% url 'erp:work_order_create' as wo_create_url %}
+  <a class="cp-btn" href="{{ wo_create_url|with_from:request }}"><i data-lucide="plus" width="16" height="16"></i> {% translate "Yeni iş tapşırığı" %}</a>
   {% endif %}
   <a class="cp-btn-ghost" href="{% url 'erp:maintenance_plans' %}"><i data-lucide="calendar-clock" width="16" height="16"></i> {% translate "Texniki xidmət planları" %}</a>
 </p>
@@ -26,7 +27,7 @@
     <tbody>
       {% for wo in work_orders %}
       <tr>
-        <td><a href="{% url 'erp:work_order_detail' wo.code %}">{{ wo.code }}</a></td>
+        <td>{% url 'erp:work_order_detail' wo.code as wo_url %}<a href="{{ wo_url|with_from:request }}">{{ wo.code }}</a></td>
         <td>{{ wo.title }}</td>
         <td>{{ wo.get_status_display }}</td>
         <td>{% if wo.ticket_id %}{% translate "Müraciət" %}{% else %}{% translate "Planlı" %}{% endif %}</td>

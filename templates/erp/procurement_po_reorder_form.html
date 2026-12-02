@@ -3,7 +3,6 @@
 {% block page_title %}{% translate "Təkrar alış" %}{% endblock %}
 {% block heading %}{% translate "Bu sifariş əsasında yenisini yarat" %}{% endblock %}
 {% block back_trail %}
- · <a href="{% url 'erp:procurement' %}">{% translate "Satınalma" %}</a>
  · <a href="{% url 'erp:procurement_po_detail' po.code %}">{{ po.code }}</a>
 {% endblock %}
 {% block content %}

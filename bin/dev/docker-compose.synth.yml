@@ -1,0 +1,59 @@
+# Synthetic acceptance stack — separate DB + port 3002.
+# Operator stack (:3001 / citypoint) stays untouched.
+#
+#   docker compose -f bin/dev/docker-compose.yml -f bin/dev/docker-compose.synth.yml \
+#     --env-file bin/dev/.env.synth up -d web-synth
+name: citypoint-synth
+
+services:
+  db:
+    image: postgres:16-alpine
+    env_file:
+      - .env.synth
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-citypoint_synth}
+      POSTGRES_USER: ${POSTGRES_USER:-citypoint}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-citypoint}
+    volumes:
+      - citypoint_synth_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-citypoint} -d ${POSTGRES_DB:-citypoint_synth}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  web-synth:
+    build:
+      context: ../..
+      dockerfile: bin/dev/Dockerfile
+    env_file:
+      - .env.synth
+    environment:
+      POSTGRES_DB: citypoint_synth
+      POSTGRES_HOST: db
+      DJANGO_CSRF_TRUSTED_ORIGINS: http://localhost:3002,http://127.0.0.1:3002
+      PROCUREMENT_QUOTE_VAT_RATE: "0"
+      AXTRAX_POLL_ON_START: "0"
+      AXTRAX_BOOTSTRAP_ON_START: "0"
+      ZOHO_POLL_ON_START: "0"
+      OUTLOOK_POLL_ON_START: "0"
+      GUEST_CHECKOUT_OVERDUE_POLL_ON_START: "0"
+      SEED_DEMO: "1"
+      SEED_DEMO_WAREHOUSE_PROCUREMENT: "0"
+      SEED_DEMO_PROPERTY_SPACES: "0"
+    ports:
+      - "3002:8000"
+    volumes:
+      - ../..:/app
+      - citypoint_synth_media:/app/media
+      - citypoint_synth_private_media:/app/var/private_media
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  citypoint_synth_pgdata:
+  citypoint_synth_media:
+  citypoint_synth_private_media:

@@ -1,7 +1,7 @@
 {% extends "management/base.html" %}
 {% load i18n %}
 {% block heading %}{% translate "Təklif" %} #{{ offer.pk }}{% endblock %}
-{% block back_trail %} · <a href="{% url 'management:crm_offers' %}">{% translate "Təkliflər" %}</a>{% endblock %}
+{% block back_trail %}{% endblock %}
 {% block content %}
 <div class="cp-card p-card mb-4">
   <p class="cp-meta">

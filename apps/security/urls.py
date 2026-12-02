@@ -1,11 +1,14 @@
 from django.urls import path
 
-from apps.security import views, views_patrol, views_plans
+from apps.security import views, views_fire_alarms, views_patrol, views_plans
 
 app_name = "security"
 
 urlpatterns = [
     path("", views.HomeView.as_view(), name="home"),
+    path("fire-alarms/", views_fire_alarms.FireAlarmJournal.as_view(), name="fire_alarms"),
+    path("fire-alarms/feed/", views_fire_alarms.FireAlarmJournalFeed.as_view(), name="fire_alarm_feed"),
+    path("fire-alarms/ingest/", views_fire_alarms.ingest_fire_alarm, name="fire_alarm_ingest"),
     path("plans/", views_plans.PlanListView.as_view(), name="plans"),
     path("plans/upload/", views_plans.PlanUploadView.as_view(), name="plan_upload"),
     path("plans/<int:pk>/", views_plans.PlanDetailView.as_view(), name="plan_detail"),

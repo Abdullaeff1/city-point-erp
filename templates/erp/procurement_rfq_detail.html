@@ -3,7 +3,6 @@
 {% block page_title %}{{ rfq.code }}{% endblock %}
 {% block heading %}{{ rfq.code }}{% endblock %}
 {% block back_trail %}
- · <a href="{% url 'erp:procurement' %}">{% translate "Satınalma" %}</a>
  {% if rfq.pr_id %}· <a href="{% url 'erp:procurement_pr_detail' rfq.pr.code %}">{{ rfq.pr.code }}</a>{% endif %}
 {% endblock %}
 {% block content %}
@@ -163,8 +162,9 @@
 
 {% if can_edit_procurement and line_comparison.suppliers %}
 <div class="cp-card p-card mb-4">
-  <h3 class="cp-section">{% translate "Sətir təklifi" %}</h3>
-  <form method="post">
+  <h3 class="cp-section">{% translate "Təchizatçı təklifi" %}</h3>
+  <p class="cp-meta mb-2">{% translate "Qiyməti hər məhsul sətri üçün ayrıca daxil edin. Bir vahidin qiymətini yazın — sətir cəmi miqdar × vahid qiymət kimi hesablanır. ƏDV mövcud qaydaya görə göstərilir." %}</p>
+  <form method="post" id="line-quote-form">
     {% csrf_token %}
     <input type="hidden" name="action" value="add_line_quote">
     <input type="hidden" name="submit_token" value="{{ submit_token }}">
@@ -182,7 +182,20 @@
         <span class="cp-meta">{% translate "Təchizatçı ref" %}</span>
         <input class="cp-input" name="supplier_reference">
       </label>
+      <label>
+        <span class="cp-meta">{% translate "Valyuta" %}</span>
+        <input class="cp-input" value="AZN" readonly>
+      </label>
+      <label>
+        <span class="cp-meta">{% translate "Çatdırılma (gün)" %}</span>
+        <input class="cp-input" name="lead_time_days" value="0" inputmode="numeric">
+      </label>
+      <label style="grid-column:1 / -1;">
+        <span class="cp-meta">{% translate "Qeyd" %}</span>
+        <input class="cp-input" name="notes">
+      </label>
     </div>
+    <p class="cp-meta mb-2">{% translate "Təklif tarixi saxlananda avtomatik yazılır." %}</p>
     <table class="cp-table mb-2">
       <thead>
         <tr>
@@ -191,15 +204,16 @@
           <th>{% translate "Cavab" %}</th>
           <th>{% translate "Miqdar" %}</th>
           <th>{% translate "Vahid qiymət" %}</th>
+          <th>{% translate "Sətir cəmi" %}</th>
           <th>{% translate "ƏDV" %}</th>
         </tr>
       </thead>
       <tbody>
         {% for row in qty_progress %}
         {% if row.outstanding_order > 0 %}
-        <tr>
-          <td><input type="checkbox" name="quote_line_id" value="{{ row.line.id }}"></td>
-          <td>#{{ row.line.id }} {{ row.line.description }}</td>
+        <tr class="js-quote-line-row">
+          <td><input type="checkbox" name="quote_line_id" value="{{ row.line.id }}" class="js-quote-line-check"{% if qty_progress|length == 1 %} checked{% endif %}></td>
+          <td>#{{ row.line.id }} {{ row.line.description }}{% if row.line.sku_id %} · {{ row.line.sku.code }}{% endif %}</td>
           <td>
             <select class="cp-input" name="response_status_{{ row.line.id }}">
               <option value="quoted">{% translate "quoted (o cümlədən 0)" %}</option>
@@ -207,10 +221,15 @@
             </select>
           </td>
           <td>
-            <input class="cp-input" name="qty_{{ row.line.id }}" value="{{ row.outstanding_order|unlocalize }}" inputmode="decimal" style="max-width:7rem;">
+            <input class="cp-input js-quote-qty" name="qty_{{ row.line.id }}" value="{{ row.outstanding_order|unlocalize }}" inputmode="decimal" style="max-width:7rem;">
+            <span class="cp-meta">{{ row.line.unit }}</span>
           </td>
           <td>
-            <input class="cp-input" name="unit_price_{{ row.line.id }}" inputmode="decimal" style="max-width:7rem;" placeholder="0 = quoted">
+            <input class="cp-input js-quote-price" name="unit_price_{{ row.line.id }}" inputmode="decimal" style="max-width:7rem;" placeholder="0.00">
+          </td>
+          <td>
+            <strong class="js-quote-line-total">—</strong>
+            <span class="cp-meta">AZN</span>
           </td>
           <td>
             <input class="cp-input" name="vat_rate_{{ row.line.id }}" inputmode="decimal" style="max-width:5rem;" placeholder="0.18">
@@ -221,9 +240,38 @@
       </tbody>
     </table>
     <p class="cp-meta">{% translate "Yalnız dəvət əhatəsindəki sətirlər qəbul olunur. Boş qiymət cavabsız deyil — unanswered seçin və ya 0 yazın." %}</p>
-    <button class="cp-btn" type="submit">{% translate "Sətir təklifi yaz" %}</button>
+    <button class="cp-btn" type="submit">{% translate "Təklifi yaz" %}</button>
   </form>
 </div>
+<script>
+(function () {
+  function parseNum(v) {
+    var t = String(v || "").trim().replace(/\s/g, "").replace(",", ".");
+    if (!t) return null;
+    var n = Number(t);
+    return isFinite(n) ? n : null;
+  }
+  function syncRow(row) {
+    var qtyEl = row.querySelector(".js-quote-qty");
+    var priceEl = row.querySelector(".js-quote-price");
+    var totalEl = row.querySelector(".js-quote-line-total");
+    if (!totalEl) return;
+    var qty = parseNum(qtyEl && qtyEl.value);
+    var price = parseNum(priceEl && priceEl.value);
+    if (qty === null || price === null) {
+      totalEl.textContent = "—";
+      return;
+    }
+    totalEl.textContent = (qty * price).toFixed(2);
+  }
+  document.querySelectorAll(".js-quote-line-row").forEach(function (row) {
+    row.querySelectorAll(".js-quote-qty, .js-quote-price").forEach(function (el) {
+      el.addEventListener("input", function () { syncRow(row); });
+    });
+    syncRow(row);
+  });
+})();
+</script>
 {% endif %}
 
 {% if line_comparison.suppliers %}
@@ -362,83 +410,4 @@
 </div>
 {% endif %}
 
-<div class="cp-card p-card mb-4">
-  <h3 class="cp-section">{% translate "Header təkliflər (köhnə model)" %}</h3>
-  <p class="cp-meta">{% translate "Müqayisə olunan cəm = vahid qiymət × qalan PR miqdarları. Aktiv sətir mükafatı olduqda header-dən PO bloklanır." %}</p>
-  <table class="cp-table">
-    <thead>
-      <tr>
-        <th>{% translate "Təchizatçı" %}</th>
-        <th>{% translate "Vahid qiymət" %}</th>
-        <th>{% translate "Valyuta" %}</th>
-        <th>{% translate "Müqayisə cəmi" %}</th>
-        <th>{% translate "Müddət" %}</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for row in quote_rows %}
-      <tr{% if row.quote.id == lowest_quote_id %} class="is-lowest-quote"{% endif %}>
-        <td>
-          {{ row.quote.supplier_party.display_name|default:"—" }}
-          {% if row.quote.is_selected %} · <strong>{% translate "seçilib" %}</strong>{% endif %}
-          {% if row.quote.id == lowest_quote_id %} · <strong>{% translate "ən ucuz (müqayisəolunan)" %}</strong>{% endif %}
-        </td>
-        <td>{{ row.quote.unit_price|unlocalize }}</td>
-        <td>{{ row.quote.currency }}</td>
-        <td>
-          {% if row.assessed and row.assessed.is_known %}
-            {{ row.assessed.amount|unlocalize }} {{ row.assessed.currency }}
-          {% elif row.assessed %}
-            <span class="cp-meta">{{ row.assessed.reason }}</span>
-          {% else %}—{% endif %}
-        </td>
-        <td>{{ row.quote.lead_time_days }} {% translate "gün" %}</td>
-        <td>
-          {% if can_select_quote and not row.quote.is_selected and row.complete %}
-          <form method="post">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="select_quote">
-            <input type="hidden" name="quote_id" value="{{ row.quote.id }}">
-            <button class="cp-btn-ghost" style="font-size:12px;">{% translate "Seç və PO yarat" %}</button>
-          </form>
-          {% elif not row.complete %}
-          <span class="cp-meta">{% translate "Müqayisə üçün uyğun deyil" %}</span>
-          {% endif %}
-        </td>
-      </tr>
-      {% empty %}<tr><td colspan="6" class="cp-meta">{% translate "Header təklif yoxdur." %}</td></tr>{% endfor %}
-    </tbody>
-  </table>
-</div>
-{% if can_edit_procurement %}
-<div class="cp-card p-card">
-  <h3 class="cp-section">{% translate "Header təklif əlavə et" %}</h3>
-  <form method="post" class="grid-2 gap-2">
-    {% csrf_token %}
-    <input type="hidden" name="action" value="add_quote">
-    <input type="hidden" name="submit_token" value="{{ submit_token }}">
-    <label>
-      <span class="cp-meta">{% translate "Təchizatçı" %}</span>
-      <select class="cp-input" name="supplier_party_id" required>
-        <option value="">—</option>
-        {% for s in suppliers %}<option value="{{ s.id }}">{{ s.display_name }}</option>{% endfor %}
-      </select>
-    </label>
-    <label>
-      <span class="cp-meta">{% translate "Vahid qiymət" %}</span>
-      <input class="cp-input" name="unit_price" required inputmode="decimal">
-    </label>
-    <label>
-      <span class="cp-meta">{% translate "Çatdırılma (gün)" %}</span>
-      <input class="cp-input" name="lead_time_days" value="0" inputmode="numeric">
-    </label>
-    <label>
-      <span class="cp-meta">{% translate "Qeyd" %}</span>
-      <input class="cp-input" name="notes">
-    </label>
-    <button class="cp-btn" type="submit">{% translate "Əlavə et" %}</button>
-  </form>
-</div>
-{% endif %}
 {% endblock %}

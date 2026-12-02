@@ -1,0 +1,59 @@
+{% load i18n %}
+<div class="cp-card p-card-sm mb-3" data-feed-status>
+  {% if not configured %}
+  <span class="badge badge-muted">{% translate "İnteqrasiya qurulmayıb" %}</span>
+  {% elif not contact_is_current %}
+  <span class="badge badge-danger">{% translate "Paneldən cari məlumat təsdiqlənməyib" %}</span>
+  {% else %}
+  <span class="badge badge-resolved">{% translate "Paneldən məlumat alınır" %}</span>
+  {% endif %}
+  {% if last_contact %}
+  <span class="cp-meta">{% translate "Paneldən son təsdiqlənmiş oxuma" %} · {{ last_contact|date:"d.m.Y H:i:s" }}</span>
+  {% endif %}
+</div>
+<div class="cp-card overflow-x-auto">
+  <table class="cp-table">
+    <thead>
+      <tr>
+        <th scope="col">{% translate "Vaxt" %}</th>
+        <th scope="col">{% translate "Hadisə" %}</th>
+        <th scope="col">{% translate "Panel" %}</th>
+        <th scope="col">{% translate "Detektor / zona ünvanı" %}</th>
+        <th scope="col">{% translate "Mərtəbə" %}</th>
+        <th scope="col">{% translate "Ofis / məkan" %}</th>
+        <th scope="col">{% translate "Panelin mesajı" %}</th>
+      </tr>
+    </thead>
+    <tbody data-feed-events>
+      {% for event in page_obj %}
+      <tr>
+        <td>{{ event.occurred_at|date:"d.m.Y H:i:s" }}</td>
+        <td>
+          <span class="badge {% if event.event_type == 'alarm' %}badge-danger{% else %}badge-muted{% endif %}">
+            {{ event.get_event_type_display }}
+          </span>
+        </td>
+        <td>{{ event.panel }}</td>
+        <td class="cp-code">{{ event.point_address|default:"—" }}</td>
+        <td>{{ event.floor|default:"—" }}</td>
+        <td>{{ event.office|default:"—" }}</td>
+        <td>{{ event.message|default:"—" }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="7" class="cp-meta empty-pad">{% translate "Hələ heç bir hadisə qeydə alınmayıb." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div data-feed-pagination>
+    {% if page_obj.has_other_pages %}
+    <nav class="flex gap-2 p-card-sm" aria-label="{% translate 'Səhifələr' %}">
+      {% if page_obj.has_previous %}
+      <a class="cp-btn-ghost" href="?page={{ page_obj.previous_page_number }}">{% translate "Əvvəlki" %}</a>
+      {% endif %}
+      {% if page_obj.has_next %}
+      <a class="cp-btn-ghost" href="?page={{ page_obj.next_page_number }}">{% translate "Sonrakı" %}</a>
+      {% endif %}
+    </nav>
+    {% endif %}
+  </div>
+</div>

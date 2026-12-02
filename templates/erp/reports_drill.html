@@ -3,8 +3,7 @@
 {% block heading %}{% translate "Hesabat detalları" %} — {{ section }}{% endblock %}
 {% block content %}
 <p class="cp-meta mb-3">
-  <a href="{% url 'erp:reports' %}?tab={{ section }}&{{ filter_qs }}">← {% translate "Panel" %}</a>
-  · as-of {{ params.date_to|date:"d.m.Y" }}
+  as-of {{ params.date_to|date:"d.m.Y" }}
   · <a href="{% url 'erp:reports_export' %}?{{ filter_qs }}">{% translate "Excel" %}</a>
 </p>
 

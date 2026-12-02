@@ -2,9 +2,7 @@
 {% load i18n %}
 {% block page_title %}{% translate "İnventar sayımı" %}{% endblock %}
 {% block heading %}{% translate "İnventar sayımı" %}{% endblock %}
-{% block back_trail %}
- · <a href="{% url 'erp:warehouse' %}">{% translate "Anbar" %}</a>
-{% endblock %}
+{% block back_trail %}{% endblock %}
 {% block content %}
 {% if can_count %}
 <div class="cp-card p-card mb-4">

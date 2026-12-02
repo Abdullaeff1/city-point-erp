@@ -1,149 +1,294 @@
 ﻿{% extends "erp/base.html" %}
-{% load i18n l10n %}
+{% load i18n l10n static cp_nav %}
 {% block page_title %}{% translate "Satınalma" %}{% endblock %}
 {% block heading %}{% translate "Satınalma" %}{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/cp-procurement.css' %}">
+{% endblock %}
 {% block content %}
-<div class="cp-card p-card mb-4">
-  <form method="get" class="flex-wrap gap-2" style="display:flex;align-items:end;gap:12px;flex-wrap:wrap;">
-    <label>
-      <span class="cp-meta">{% translate "Axtarış" %}</span>
-      <input class="cp-input" type="search" name="q" value="{{ q }}" placeholder="PR / PO / Təchizatçı…">
-    </label>
-    <label>
-      <span class="cp-meta">{% translate "Mənbə" %}</span>
-      <select class="cp-input" name="source">
-        <option value="">{% translate "Hamısı" %}</option>
-        {% for value, label in pr_sources %}
-        <option value="{{ value }}" {% if source == value %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <label>
-      <span class="cp-meta">{% translate "Status" %}</span>
-      <select class="cp-input" name="status">
-        <option value="">{% translate "Hamısı" %}</option>
-        {% for value, label in pr_statuses %}
-        <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <button class="cp-btn" type="submit">{% translate "Filter" %}</button>
-    {% if can_edit_procurement %}
-    <a class="cp-btn" href="{% url 'erp:procurement_pr_create' %}">{% translate "Yeni PR" %}</a>
-    <a class="cp-btn-ghost" href="{% url 'erp:procurement_suppliers' %}">{% translate "Təchizatçılar" %}</a>
-    {% endif %}
-  </form>
-</div>
+<div class="cp-proc-desk{% if selected_purchase and request.GET.detail == '1' %} is-detail-open{% endif %}">
 
-<div class="grid gap-4" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
-  <div class="cp-card p-card">
-    <h3 class="cp-section">{% translate "Purchase Requests" %}</h3>
-    <table class="cp-table">
-      <thead><tr><th>Kod</th><th>Başlıq</th><th>Mənbə</th><th>Status</th><th></th></tr></thead>
-      <tbody>
-        {% for pr in prs_page %}
-        <tr>
-          <td><a href="{% url 'erp:procurement_pr_detail' pr.code %}">{{ pr.code }}</a></td>
-          <td>
-            {{ pr.title }}
-            {% if pr.work_order_id %}<div class="cp-meta"><a href="{% url 'erp:work_order_detail' pr.work_order.code %}">{{ pr.work_order.code }}</a></div>{% endif %}
-          </td>
-          <td>{{ pr.get_source_display }}</td>
-          <td>{{ pr.get_status_display }}</td>
-          <td>
-            {% if can_approve_procurement %}
-              {% if pr.status == "submitted" or pr.status == "draft" %}
-            <form method="post">
-              {% csrf_token %}
-              <input type="hidden" name="action" value="approve_pr">
-              <input type="hidden" name="pr_id" value="{{ pr.id }}">
-              <input type="hidden" name="submit_token" value="{{ submit_token }}-ap-{{ pr.id }}">
-              <button class="cp-btn-ghost" style="font-size:12px;">{% translate "Təsdiq" %}</button>
-            </form>
-              {% endif %}
-            {% endif %}
-            {% if can_edit_procurement %}
-              {% if pr.status == "approved" or pr.status == "ordered" %}
-            <form method="post" class="flex-col gap-1">
-              {% csrf_token %}
-              <input type="hidden" name="action" value="create_po">
-              <input type="hidden" name="pr_id" value="{{ pr.id }}">
-              <input type="hidden" name="submit_token" value="{{ submit_token }}-po-{{ pr.id }}">
-              <select class="cp-input" name="supplier_party_id" required>
-                <option value="">{% translate "Təchizatçı…" %}</option>
-                {% for s in suppliers %}
-                <option value="{{ s.id }}">{{ s.display_name }}</option>
-                {% endfor %}
-              </select>
-              <button class="cp-btn-ghost" style="font-size:12px;">{% translate "PO yarat" %}</button>
-            </form>
-              {% endif %}
-            {% endif %}
-          </td>
-        </tr>
-        {% empty %}<tr><td colspan="5" class="cp-meta">{% translate "Boş" %}</td></tr>{% endfor %}
-      </tbody>
-    </table>
-    {% if prs_page.has_other_pages %}
-    <p class="cp-meta mt-2">{{ prs_page.number }}/{{ prs_page.paginator.num_pages }}</p>
-    {% endif %}
-  </div>
-  <div class="cp-card p-card">
-    <h3 class="cp-section">{% translate "Purchase Orders" %}</h3>
-    {% for po in pos_page %}
-    <div class="wo-issue mb-3">
-      <div>
-        <strong><a href="{% url 'erp:procurement_po_detail' po.code %}">{{ po.code }}</a></strong>
-        · {{ po.supplier_party.display_name|default:"—" }}
-        · {{ po.get_status_display }}
-        {% if po.pr_id %}· <a href="{% url 'erp:procurement_pr_detail' po.pr.code %}">{{ po.pr.code }}</a>{% endif %}
-      </div>
-      <table class="cp-table">
-        <thead><tr><th>Təsvir</th><th>Miqdar</th><th>Qəbul</th><th>Vahid qiymət</th></tr></thead>
-        <tbody>
-          {% for line in po.lines.all %}
-          <tr>
-            <td>{{ line.description }}</td>
-            <td>{{ line.qty }}</td>
-            <td>{{ line.received_qty }}</td>
-            <td>
-              {% if can_edit_procurement %}
-              <form method="post" class="flex-col gap-2">
-                {% csrf_token %}
-                <input type="hidden" name="action" value="set_line_price">
-                <input type="hidden" name="line_id" value="{{ line.id }}">
-                <input class="cp-input" name="unit_price" value="{{ line.unit_price|unlocalize }}" inputmode="decimal">
-                <button class="cp-btn-ghost">Qiyməti saxla</button>
-              </form>
-              {% else %}{{ line.unit_price }}{% endif %}
-            </td>
-          </tr>
-          {% empty %}<tr><td colspan="4">Sətir yoxdur.</td></tr>{% endfor %}
-        </tbody>
-      </table>
+  <div class="cp-proc-hero">
+    <div>
+      <div class="cp-proc-hero-kicker">{% translate "Hansı alış diqqət tələb edir və növbəti addım nədir?" %}</div>
+      <h2>{% translate "Satınalma" %}</h2>
+    </div>
+    <div class="cp-proc-hero-actions">
       {% if can_edit_procurement %}
-      {% if po.status == "sent" or po.status == "partial" or po.status == "draft" %}
-      <form method="post" class="flex gap-2 mt-2" style="align-items:end;flex-wrap:wrap;">
-        {% csrf_token %}
-        <input type="hidden" name="action" value="receive_po">
-        <input type="hidden" name="po_id" value="{{ po.id }}">
-        <input type="hidden" name="receive_mode" value="full">
-        <input type="hidden" name="operation_key" value="{{ submit_token }}-recv-{{ po.id }}">
-        <input type="hidden" name="submit_token" value="{{ submit_token }}-recv-{{ po.id }}">
-        {% if warehouses %}
-        <label>
-          <span class="cp-meta">{% translate "Anbar" %}</span>
-          <select class="cp-input mt-1" name="warehouse_id">
-            {% for w in warehouses %}<option value="{{ w.id }}">{{ w.code }} — {{ w.name }}</option>{% endfor %}
-          </select>
-        </label>
-        {% endif %}
-        <button class="cp-btn">{% translate "Qəbul et" %}</button>
-      </form>
+      <a class="cp-btn" href="{{ pr_create_url }}">{% translate "Yeni satınalma tələbi" %}</a>
       {% endif %}
+      <a class="cp-btn-ghost" href="{{ suppliers_url }}">{% translate "Təchizatçılar" %}</a>
+    </div>
+  </div>
+
+  <div class="cp-proc-cards" role="tablist" aria-label="{% translate 'Satınalma növbələri' %}">
+    <a class="cp-proc-card"
+       role="tab"
+       href="{{ queue_url_quotes }}"
+       aria-pressed="{% if queue == 'quotes' %}true{% else %}false{% endif %}">
+      <span class="cp-proc-dot is-quotes" aria-hidden="true"></span>
+      {% translate "Qiymət toplanır" %}
+      <b>{{ quotes_count }}</b>
+      <span class="cp-proc-unit">{% translate "alış" %}</span>
+    </a>
+    <a class="cp-proc-card"
+       role="tab"
+       href="{{ queue_url_mgmt }}"
+       aria-pressed="{% if queue == 'mgmt' %}true{% else %}false{% endif %}">
+      <span class="cp-proc-dot is-mgmt" aria-hidden="true"></span>
+      {% translate "Rəhbər təsdiqi gözlənilir" %}
+      <b>{{ mgmt_count }}</b>
+      <span class="cp-proc-unit">{% translate "alış" %}</span>
+    </a>
+    <a class="cp-proc-card"
+       role="tab"
+       href="{{ queue_url_receive }}"
+       aria-pressed="{% if queue == 'receive' %}true{% else %}false{% endif %}">
+      <span class="cp-proc-dot is-receive" aria-hidden="true"></span>
+      {% translate "Qəbul gözlənilir" %}
+      <b>{{ receive_count }}</b>
+      <span class="cp-proc-unit">{% translate "alış" %}</span>
+    </a>
+  </div>
+
+  <p class="cp-proc-note">
+    {{ queue_note }}
+    {% if queue != 'all' %}
+    · <a href="{{ queue_url_all }}">{% translate "Bütün alışlar" %}</a>
+    {% endif %}
+  </p>
+
+  <div class="cp-proc-layout">
+    <div class="cp-proc-list-wrap">
+      <div class="cp-proc-panel">
+        <div class="cp-proc-panel-bar">
+          <h3>{{ list_title }}</h3>
+          <form method="get" class="cp-proc-panel-bar" style="margin:0;gap:8px;">
+            {% if queue and queue != 'all' %}<input type="hidden" name="queue" value="{{ queue }}">{% endif %}
+            <label class="sr-only" for="cp-proc-q">{% translate "Alışda axtar" %}</label>
+            <input id="cp-proc-q" class="cp-proc-search" type="search" name="q" value="{{ q }}"
+                   placeholder="{% translate 'Başlıq, PR, təchizatçı, RFQ və ya PO' %}">
+            <button class="cp-btn" type="submit">{% translate "Axtar" %}</button>
+          </form>
+        </div>
+
+        <div class="cp-proc-scroll">
+          {% if purchase_page.object_list %}
+          <table class="cp-proc-table">
+            <thead>
+              <tr>
+                <th>{% translate "Alış" %}</th>
+                <th>{% translate "Mərhələ" %}</th>
+                <th>{% translate "Məsul" %}</th>
+                <th>{% translate "Əməliyyat" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in purchase_page %}
+              <tr class="cp-proc-row{% if selected_purchase and selected_purchase.code == row.code %} is-selected{% endif %}"
+                  data-pr="{{ row.code }}"
+                  data-select-url="?{% if queue and queue != 'all' %}queue={{ queue }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}{% if purchase_page.number > 1 %}page={{ purchase_page.number }}&{% endif %}pr={{ row.code }}&detail=1"
+                  tabindex="0"
+                  aria-selected="{% if selected_purchase and selected_purchase.code == row.code %}true{% else %}false{% endif %}">
+                <td>
+                  <span class="cp-proc-name">{{ row.title }}</span>
+                  <small>
+                    {% translate "Tələb №" %} {{ row.code }}
+                    {% if row.rfq_code %} · {% translate "Qiymət sorğusu №" %} {{ row.rfq_code }}{% endif %}
+                  </small>
+                  {% if row.qty_summary %}<small>{{ row.qty_summary }}</small>{% endif %}
+                  {% if row.stage_key == 'receive' and row.suppliers %}
+                  <div class="cp-proc-split">
+                    {% for s in row.suppliers %}
+                      {% if s.po_code %}{{ s.name }} {{ s.received|floatformat:"-3" }}/{{ s.ordered|floatformat:"-3" }}{% if not forloop.last %} · {% endif %}{% endif %}
+                    {% endfor %}
+                  </div>
+                  {% endif %}
+                  {% if row.matched_po_code %}
+                  <div class="cp-proc-split">{% translate "Sifariş №" %} {{ row.matched_po_code }}</div>
+                  {% endif %}
+                </td>
+                <td>{{ row.stage_label }}</td>
+                <td>{{ row.responsible }}</td>
+                <td class="cp-proc-row-action">
+                  {% if row.action_kind == 'mgmt' %}
+                  <strong>{{ row.action_label }}</strong>
+                  {% else %}
+                  <a class="cp-proc-name" href="{{ row.action_url|with_from:request }}"><strong>{{ row.action_label }}</strong></a>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% if purchase_page.has_other_pages %}
+          <p class="cp-proc-muted" style="margin-top:12px;">
+            {{ purchase_page.number }}/{{ purchase_page.paginator.num_pages }}
+            {% if purchase_page.has_previous %}
+            · <a href="?{% if queue and queue != 'all' %}queue={{ queue }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}page={{ purchase_page.previous_page_number }}{% if selected_purchase %}&pr={{ selected_purchase.code }}{% endif %}">{% translate "Əvvəlki" %}</a>
+            {% endif %}
+            {% if purchase_page.has_next %}
+            · <a href="?{% if queue and queue != 'all' %}queue={{ queue }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}page={{ purchase_page.next_page_number }}{% if selected_purchase %}&pr={{ selected_purchase.code }}{% endif %}">{% translate "Növbəti" %}</a>
+            {% endif %}
+          </p>
+          {% endif %}
+          {% else %}
+          <div class="cp-proc-empty">
+            {% if q or queue != 'all' %}
+            <p>{% translate "Uyğun alış tapılmadı." %}</p>
+            <p><a href="{{ queue_url_all }}">{% translate "Bütün alışlar" %}</a></p>
+            {% else %}
+            <p>{% translate "Davam edən alış yoxdur." %}</p>
+            {% if can_edit_procurement %}
+            <p style="margin-top:12px;"><a class="cp-btn" href="{{ pr_create_url }}">{% translate "Yeni satınalma tələbi" %}</a></p>
+            {% endif %}
+            {% endif %}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="cp-proc-detail-wrap">
+      {% if selected_purchase %}
+      <a class="cp-btn-ghost cp-proc-back"
+         href="?{% if queue and queue != 'all' %}queue={{ queue }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}{% if purchase_page.number > 1 %}page={{ purchase_page.number }}&{% endif %}pr={{ selected_purchase.code }}">{% translate "← Siyahıya qayıt" %}</a>
+      <article class="cp-proc-panel cp-proc-detail" aria-live="polite">
+        <small>
+          {% translate "Tələb №" %} {{ selected_purchase.code }}
+          {% if selected_purchase.rfq_code %}
+          · {% translate "Qiymət sorğusu №" %}
+          <a href="{{ selected_purchase.rfq_url }}">{{ selected_purchase.rfq_code }}</a>
+          {% endif %}
+        </small>
+        <h3>{{ selected_purchase.title }}</h3>
+        <span class="cp-proc-pill {% if selected_purchase.stage_key == 'receive' or selected_purchase.stage_key == 'mgmt' %}is-warn{% endif %}">
+          {{ selected_purchase.stage_label }}
+        </span>
+
+        {% if selected_purchase.qty_big %}
+        <section>
+          <span class="cp-proc-big">{{ selected_purchase.qty_big }}</span>
+          {% if selected_purchase.qty_hint %}<p class="cp-proc-muted">{{ selected_purchase.qty_hint }}</p>{% endif %}
+        </section>
+        {% endif %}
+
+        <section class="cp-proc-meta">
+          <div><span>{% translate "Şöbə / mənbə" %}</span><strong>{{ selected_purchase.department }}</strong></div>
+          <div><span>{% translate "Məsul" %}</span><strong>{{ selected_purchase.responsible }}</strong></div>
+          <div>
+            <span>{% translate "Yaradılma tarixi" %}</span>
+            <strong>{% if selected_purchase.created_at %}{{ selected_purchase.created_at|date:"d.m.Y" }}{% else %}—{% endif %}</strong>
+          </div>
+          <div>
+            <span>{% translate "Tələb" %}</span>
+            <strong><a href="{{ selected_purchase.pr_url }}">{{ selected_purchase.code }}</a></strong>
+          </div>
+        </section>
+
+        {% if selected_purchase.branch_notes %}
+        <section>
+          {% for note in selected_purchase.branch_notes %}
+          <p class="cp-proc-muted">{{ note }}</p>
+          {% endfor %}
+        </section>
+        {% endif %}
+
+        {% if selected_purchase.mixed_units and selected_purchase.lines %}
+        <h4>{% translate "Məhsullar" %}</h4>
+        {% for line in selected_purchase.lines %}
+        <div class="cp-proc-line">
+          <span>{{ line.name }}</span>
+          <span>
+            <b>{{ line.received|floatformat:"-3" }}/{{ line.requested|floatformat:"-3" }}</b> {{ line.unit }}
+            {% if line.remaining > 0 %} · {% translate "qalan" %} {{ line.remaining|floatformat:"-3" }}{% endif %}
+          </span>
+        </div>
+        {% endfor %}
+        {% endif %}
+
+        {% if selected_purchase.action_kind == 'mgmt' %}
+        <section>
+          <p class="cp-proc-muted">{% translate "Qərar verən" %}</p>
+          <p><strong>{{ selected_purchase.decision_by|default:selected_purchase.responsible }}</strong></p>
+          {% if selected_purchase.pending_commitment_bits %}
+          <p class="cp-proc-muted">{% translate "Göndərilən" %}</p>
+          <p>{{ selected_purchase.pending_commitment_bits }}</p>
+          {% endif %}
+        </section>
+        {% endif %}
+
+        {% if selected_purchase.suppliers %}
+        <h4>{% translate "Təchizatçılar" %}</h4>
+        {% for s in selected_purchase.suppliers %}
+        <div class="cp-proc-sup {% if s.remaining > 0 and selected_purchase.stage_key == 'receive' %}is-needs{% endif %}{% if matched_po_code and s.po_code == matched_po_code %} is-match{% endif %}">
+          <span>
+            <strong>{{ s.name }}</strong>
+            <small>
+              {% if s.po_code %}
+              <br>{% translate "Sifariş №" %}
+              <a href="{{ s.po_url }}">{{ s.po_code }}</a>
+              {% else %}
+              <br>{% translate "Sifariş hələ yoxdur" %}
+              {% endif %}
+              <br>{{ s.status_label }}
+            </small>
+          </span>
+          {% if s.po_code %}
+          <span style="text-align:right;">
+            <b>{{ s.received|floatformat:"-3" }}/{{ s.ordered|floatformat:"-3" }}</b>{% if s.unit %} {{ s.unit }}{% endif %}
+            {% if s.remaining > 0 %}<small>{% translate "qalan" %} {{ s.remaining|floatformat:"-3" }}{% if s.unit %} {{ s.unit }}{% endif %}</small>{% endif %}
+          </span>
+          {% endif %}
+        </div>
+        {% endfor %}
+        {% endif %}
+
+        <div class="cp-proc-actions">
+          {% if selected_purchase.action_kind == 'receive' %}
+            {% if selected_purchase.receive_choices|length == 1 %}
+            <a class="cp-btn" href="{{ selected_purchase.receive_choices.0.po_url|with_from:request }}">{{ selected_purchase.action_label }}</a>
+            <span class="cp-proc-muted">
+              {% translate "qalan" %} {{ selected_purchase.receive_choices.0.remaining|floatformat:"-3" }}
+              {% if selected_purchase.receive_choices.0.unit %} {{ selected_purchase.receive_choices.0.unit }}{% endif %}
+              · {% translate "Sifariş №" %} {{ selected_purchase.receive_choices.0.po_code }}
+            </span>
+            {% elif selected_purchase.receive_choices|length > 1 %}
+            <span class="cp-proc-muted">{% translate "Qəbul ediləcək sifarişi seçin:" %}</span>
+            {% for s in selected_purchase.receive_choices %}
+            <a class="cp-btn" href="{{ s.po_url|with_from:request }}">
+              {{ s.po_code }} · {% translate "qalan" %} {{ s.remaining|floatformat:"-3" }}{% if s.unit %} {{ s.unit }}{% endif %}
+            </a>
+            {% endfor %}
+            {% else %}
+            <a class="cp-btn" href="{{ selected_purchase.action_url|with_from:request }}">{{ selected_purchase.action_label }}</a>
+            {% endif %}
+            <a class="cp-btn-ghost" href="{{ selected_purchase.pr_url|with_from:request }}">{% translate "Tələb kartı" %}</a>
+          {% elif selected_purchase.action_kind == 'mgmt' %}
+            <span class="cp-proc-pill is-warn">{{ selected_purchase.action_label }}</span>
+            <a class="cp-btn-ghost" href="{{ selected_purchase.action_url|with_from:request }}">{% translate "Təsdiq siyahısına bax" %}</a>
+            <a class="cp-btn-ghost" href="{{ selected_purchase.pr_url|with_from:request }}">{% translate "Tələb kartı" %}</a>
+          {% elif selected_purchase.action_url == selected_purchase.pr_url %}
+            {# Primary next step is the PR itself — one button, not Bax + Tələb kartı #}
+            <a class="cp-btn" href="{{ selected_purchase.pr_url|with_from:request }}">{% translate "Tələb kartı" %}</a>
+          {% else %}
+            <a class="cp-btn" href="{{ selected_purchase.action_url|with_from:request }}">{{ selected_purchase.action_label }}</a>
+            <a class="cp-btn-ghost" href="{{ selected_purchase.pr_url|with_from:request }}">{% translate "Tələb kartı" %}</a>
+          {% endif %}
+        </div>
+      </article>
+      {% else %}
+      <article class="cp-proc-panel cp-proc-detail">
+        <p class="cp-proc-empty">{% translate "Seçilmiş alış yoxdur." %}</p>
+      </article>
       {% endif %}
     </div>
-    {% empty %}<p class="cp-meta">{% translate "Boş" %}</p>{% endfor %}
+  </div>
+
+  <div class="cp-proc-links">
+    <a class="cp-btn-ghost" href="{% url 'erp:procurement_ready_to_issue' %}">{% translate "Sifarişə hazır olanlar" %}</a>
+    <a class="cp-btn-ghost" href="{% url 'erp:procurement_pending_approvals' %}">{% translate "Rəhbər təsdiqini gözləyənlər" %}</a>
   </div>
 </div>
+<script src="{% static 'js/cp-procurement-desk.js' %}"></script>
 {% endblock %}

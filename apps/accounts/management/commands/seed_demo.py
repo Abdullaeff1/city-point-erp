@@ -42,19 +42,8 @@ class Command(BaseCommand):
         if cp_env != "development" and os.environ.get("SEED_DEMO", "0") != "1":
             raise CommandError(f"CP_ENV={cp_env}: seed_demo yalnız SEED_DEMO=1 ilə (tövsiyə olunmur).")
 
-        # Gitdəki tam bina icmalı (15 mərtəbə / 67 sahə) — boş və ya kiçik DB-də yüklə
-        fixture = Path(settings.BASE_DIR) / "docs" / "data" / "property_spaces.json"
-        if fixture.is_file() and Space.objects.count() < 20:
-            self.stdout.write("Loading docs/data/property_spaces.json …")
-            call_command("loaddata", str(fixture))
-
-        building, _ = Building.objects.get_or_create(code="CP", defaults={"name": "City Point Business Center"})
-        Floor.objects.get_or_create(building=building, code="F08", defaults={"name": "8-ci mərtəbə"})
-        f10, _ = Floor.objects.get_or_create(building=building, code="F10", defaults={"name": "10-cu mərtəbə"})
-        f05, _ = Floor.objects.get_or_create(building=building, code="F05", defaults={"name": "5-ci mərtəbə"})
-        f03, _ = Floor.objects.get_or_create(building=building, code="F03", defaults={"name": "3-cü mərtəbə"})
-        f01, _ = Floor.objects.get_or_create(building=building, code="F01", defaults={"name": "1-ci mərtəbə"})
-
+        # Companies must exist before property_spaces.json (FK resident_id).
+        # Do not create floors here — the fixture owns building/floor PKs.
         asbc, _ = ResidentCompany.objects.update_or_create(
             slug="asbc",
             defaults={
@@ -75,6 +64,26 @@ class Command(BaseCommand):
                 "contact_email": "hello@techco.az",
             },
         )
+
+        # Gitdəki tam bina icmalı (15 mərtəbə / 67 sahə) — boş və ya kiçik DB-də yüklə.
+        # Skip when SEED_DEMO_PROPERTY_SPACES=0 (fresh synth DBs without matching resident PKs).
+        fixture = Path(settings.BASE_DIR) / "docs" / "data" / "property_spaces.json"
+        if (
+            os.environ.get("SEED_DEMO_PROPERTY_SPACES", "1") == "1"
+            and fixture.is_file()
+            and Space.objects.count() < 20
+        ):
+            self.stdout.write("Loading docs/data/property_spaces.json …")
+            call_command("loaddata", str(fixture))
+        elif os.environ.get("SEED_DEMO_PROPERTY_SPACES", "1") != "1":
+            self.stdout.write("SEED_DEMO_PROPERTY_SPACES=0 — property_spaces.json buraxıldı")
+
+        building, _ = Building.objects.get_or_create(code="CP", defaults={"name": "City Point Business Center"})
+        Floor.objects.get_or_create(building=building, code="F08", defaults={"name": "8-ci mərtəbə"})
+        f10, _ = Floor.objects.get_or_create(building=building, code="F10", defaults={"name": "10-cu mərtəbə"})
+        f05, _ = Floor.objects.get_or_create(building=building, code="F05", defaults={"name": "5-ci mərtəbə"})
+        f03, _ = Floor.objects.get_or_create(building=building, code="F03", defaults={"name": "3-cü mərtəbə"})
+        f01, _ = Floor.objects.get_or_create(building=building, code="F01", defaults={"name": "1-ci mərtəbə"})
 
         space801, created = Space.objects.update_or_create(
             code="CP-F08-OFF-801",
@@ -647,27 +656,43 @@ class Command(BaseCommand):
         if lease_asbc.status != LeaseStatus.ACTIVE:
             activate_lease(lease_asbc)
 
-        wh, _ = Warehouse.objects.get_or_create(code="MAIN", defaults={"name": "Main store"})
-        sku_filter, _ = SKU.objects.get_or_create(
-            code="FLT-HVAC", defaults={"name": "HVAC Filter", "unit": "pcs", "reorder_level": Decimal("5")}
-        )
-        if not sku_filter.stocks.filter(warehouse=wh).exists():
-            apply_movement(
-                sku=sku_filter,
-                warehouse=wh,
-                movement_type=StockMovementType.RECEIPT,
-                quantity=Decimal("20"),
-                reference="SEED",
+        # Anbar/satınalma nümunələri ayrıca bayraqla (əl ilə PR/PO/SKU yaratmağa təsir etmir).
+        # Lokal wipe sonrası geri qayıtmaması üçün: SEED_DEMO_WAREHOUSE_PROCUREMENT=0
+        seed_wh_proc = os.environ.get("SEED_DEMO_WAREHOUSE_PROCUREMENT", "1") == "1"
+        # Standart City Point anbarları (adlar UI-də belə görünür).
+        Warehouse.objects.update_or_create(code="CLN", defaults={"name": "Təmizlik"})
+        Warehouse.objects.update_or_create(code="REP", defaults={"name": "Təmir-tikinti"})
+        if seed_wh_proc:
+            wh = Warehouse.objects.get(code="CLN")
+            sku_filter, _ = SKU.objects.get_or_create(
+                code="FLT-HVAC",
+                defaults={"name": "HVAC Filter", "unit": "pcs", "reorder_level": Decimal("5")},
             )
+            if not sku_filter.stocks.filter(warehouse=wh).exists():
+                apply_movement(
+                    sku=sku_filter,
+                    warehouse=wh,
+                    movement_type=StockMovementType.RECEIPT,
+                    quantity=Decimal("20"),
+                    reference="SEED",
+                )
 
-        PurchaseRequest.objects.get_or_create(
-            code="PR-1001",
-            defaults={"title": "HVAC filters restock", "status": PRStatus.SUBMITTED, "source": "low_stock"},
-        )
-        PurchaseOrder.objects.get_or_create(
-            code="PO-1001",
-            defaults={"supplier_party": nova, "status": POStatus.SENT, "notes": "Seed PO"},
-        )
+            PurchaseRequest.objects.get_or_create(
+                code="PR-1001",
+                defaults={
+                    "title": "HVAC filters restock",
+                    "status": PRStatus.SUBMITTED,
+                    "source": "low_stock",
+                },
+            )
+            PurchaseOrder.objects.get_or_create(
+                code="PO-1001",
+                defaults={"supplier_party": nova, "status": POStatus.SENT, "notes": "Seed PO"},
+            )
+        else:
+            self.stdout.write(
+                "SEED_DEMO_WAREHOUSE_PROCUREMENT=0 — FLT-HVAC / SEED qəbulu / PR-1001 / PO-1001 buraxıldı"
+            )
 
         if not Charge.objects.filter(party=asbc_party, description="Seed rent Sep").exists():
             Charge.objects.create(

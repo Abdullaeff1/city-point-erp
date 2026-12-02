@@ -1,9 +1,7 @@
 {% extends "portal/base.html" %}
 {% load i18n %}
 {% block heading %}{% translate "Yeni kart sifarişi" %}{% endblock %}
-{% block back_trail %}
- · <a href="{% url 'portal:employees' %}">{% translate "Əməkdaşlar" %}</a>
-{% endblock %}
+{% block back_trail %}{% endblock %}
 {% block content %}
 <div class="cp-card p-card" style="max-width:520px;">
   <p class="cp-meta mb-3">

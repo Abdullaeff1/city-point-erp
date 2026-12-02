@@ -1,7 +1,7 @@
 {% extends "finance/base.html" %}
 {% load i18n %}
 {% block heading %}{% translate "Manual jurnal" %}{% endblock %}
-{% block back_trail %} · <a href="{% url 'finance:journals' %}">{% translate "Jurnal" %}</a>{% endblock %}
+{% block back_trail %}{% endblock %}
 {% block content %}
 {% if not can_mutate %}
 <p class="cp-meta">{% translate "İcazə yoxdur." %}</p>

@@ -1,210 +1,346 @@
-{% extends "erp/base.html" %}
-{% load i18n l10n %}
+﻿{% extends "erp/base.html" %}
+{% load i18n l10n static cp_nav %}
 {% block page_title %}{% translate "Anbar" %}{% endblock %}
 {% block heading %}{% translate "Anbar" %}{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/cp-warehouse.css' %}">
+{% endblock %}
 {% block content %}
-<div class="cp-card p-card mb-4">
-  <form method="get" class="flex-wrap gap-2" style="display:flex;align-items:end;gap:12px;flex-wrap:wrap;">
-    <label>
-      <span class="cp-meta">{% translate "Axtarış" %}</span>
-      <input class="cp-input" type="search" name="q" value="{{ q }}" placeholder="{% translate 'SKU / ad / anbar…' %}">
-    </label>
-    <label>
-      <span class="cp-meta">{% translate "Anbar" %}</span>
-      <select class="cp-input" name="warehouse">
-        <option value="">{% translate "Hamısı" %}</option>
-        {% for wh in warehouses %}
-        <option value="{{ wh.id }}" {% if warehouse_id == wh.id|stringformat:'s' %}selected{% endif %}>{{ wh.code }} — {{ wh.name }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <label class="cp-meta" style="display:flex;align-items:center;gap:6px;">
-      <input type="checkbox" name="low" value="1" {% if low_only %}checked{% endif %}>
-      {% translate "Yalnız aşağı stok" %}
-    </label>
-    <button class="cp-btn" type="submit">{% translate "Filter" %}</button>
-    <a class="cp-btn-ghost" href="{% url 'erp:stocktake_list' %}">{% translate "İnventar sayımı" %}</a>
-    {% if can_edit_warehouse %}
-    <a class="cp-btn" href="{% url 'erp:warehouse_sku_create' %}">{% translate "Yeni SKU" %}</a>
-    {% endif %}
-  </form>
-  <p class="cp-meta mt-2">{% translate "Anbarlar:" %} {% for wh in warehouses %}{{ wh.code }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</p>
-</div>
+<div class="cp-wh-desk">
 
-{% if low_stock_count %}
-<div class="cp-card p-card mb-4">
-  <div class="badge badge-urgent" style="display:block;padding:10px 12px;border-radius:10px;">{% translate "Aşağı stok:" %} {{ low_stock_count }}</div>
-  <table class="cp-table mt-2">
-    <thead><tr><th>SKU</th><th>{% translate "Ad" %}</th><th>{% translate "Anbar" %}</th><th>{% translate "Miqdar" %}</th><th>{% translate "Min" %}</th><th></th></tr></thead>
-    <tbody>
-      {% for s in low_stock %}
-      <tr>
-        <td><a href="{% url 'erp:warehouse_sku_detail' s.sku.code %}">{{ s.sku.code }}</a></td>
-        <td>{{ s.sku.name }}</td>
-        <td>{{ s.warehouse.code }}</td>
-        <td>{{ s.quantity }}</td>
-        <td>{{ s.sku.reorder_level }}</td>
-        <td>
-          {% if can_create_pr %}
-          <form method="post">
+  <div class="cp-wh-hero">
+    <div>
+      <div class="cp-wh-hero-kicker">{% translate "Təchizat şöbəsi" %} · {% translate "Anbar qalıqları" %}</div>
+      <h2>{% translate "Anbar" %}</h2>
+    </div>
+    <div class="cp-wh-hero-actions">
+      <form method="get" class="cp-wh-hero-actions" id="cp-wh-scope-form">
+        <input type="hidden" name="view" value="{{ view }}">
+        {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+        <label class="sr-only" for="cp-wh-warehouse">{% translate "Anbar seç" %}</label>
+        <select id="cp-wh-warehouse" name="warehouse" aria-label="{% translate 'Anbar seç' %}" onchange="this.form.submit()">
+          <option value="">{% translate "Bütün anbarlar" %}</option>
+          {% for wh in warehouses %}
+          <option value="{{ wh.id }}" {% if warehouse_id == wh.id|stringformat:'s' %}selected{% endif %}>{{ wh.name|default:wh.code }}</option>
+          {% endfor %}
+        </select>
+      </form>
+      <a class="cp-btn-ghost" href="{% url 'erp:stocktake_list' %}">{% translate "İnventar sayımı" %}</a>
+      <a class="cp-btn-ghost"
+         href="?view={{ view }}{% if warehouse_id %}&warehouse={{ warehouse_id }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}#cp-wh-issues"
+         id="cp-wh-issues-shortcut">{% translate "Material verilişləri" %}</a>
+      {% if can_edit_warehouse %}
+      {% url 'erp:warehouse_sku_create' as wh_sku_create_url %}
+      <a class="cp-btn" href="{{ wh_sku_create_url|with_from:request }}">{% translate "Yeni məhsul" %}</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="cp-wh-cards" role="tablist" aria-label="{% translate 'Anbar xülasəsi' %}">
+    <a class="cp-wh-card"
+       role="tab"
+       href="?view=products{% if warehouse_id %}&warehouse={{ warehouse_id }}{% endif %}"
+       aria-pressed="{% if view == 'products' %}true{% else %}false{% endif %}">
+      <span class="cp-wh-dot is-products" aria-hidden="true"></span>
+      {% translate "Məhsullar və qalıqlar" %}
+      <b>{{ product_count }}</b>
+    </a>
+    <a class="cp-wh-card"
+       role="tab"
+       href="?view=low{% if warehouse_id %}&warehouse={{ warehouse_id }}{% endif %}"
+       aria-pressed="{% if view == 'low' %}true{% else %}false{% endif %}">
+      <span class="cp-wh-dot is-low" aria-hidden="true"></span>
+      {% translate "Minimuma çatanlar" %}
+      <b>{{ low_stock_count }}</b>
+    </a>
+    <a class="cp-wh-card"
+       role="tab"
+       href="?view=incoming{% if warehouse_id %}&warehouse={{ warehouse_id }}{% endif %}"
+       aria-pressed="{% if view == 'incoming' %}true{% else %}false{% endif %}">
+      <span class="cp-wh-dot is-incoming" aria-hidden="true"></span>
+      {% translate "Qəbul gözləyən sifarişlər" %}
+      <b>{{ incoming_po_count }}</b>
+    </a>
+  </div>
+  {% if view == 'products' %}
+  <p class="cp-wh-note">{% translate "Say anbar qalıqlarını göstərir: eyni məhsul iki anbarda iki sətir kimi sayılır." %}</p>
+  {% elif view == 'incoming' %}
+  <p class="cp-wh-note">{% translate "Bu növbə bütün anbarları əhatə edir. Təyinat anbarı qəbul zamanı seçilir." %}</p>
+  {% endif %}
+
+  <div class="cp-wh-panel cp-wh-secondary" id="cp-wh-issues" style="margin-top:18px;" tabindex="-1">
+    <h3 class="cp-section" style="margin-top:0;">{% translate "Material verilişləri" %}</h3>
+    <p class="cp-wh-muted">{% translate "İş sifarişindən hazırlanmış açıq verilişlər. Faktiki miqdarı yazın; təsdiqdən sonra anbar azalır." %}</p>
+    {% if open_issues %}
+    {% for issue in open_issues %}
+    <form method="post" class="wo-issue mb-3" id="cp-wh-issue-{{ issue.code }}">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="confirm_issue">
+      <input type="hidden" name="issue_id" value="{{ issue.id }}">
+      <input type="hidden" name="submit_token" value="{{ submit_token }}-iss-{{ issue.id }}">
+      <div>
+        <strong>{{ issue.code }}</strong>
+        · <a href="{% url 'erp:work_order_detail' issue.work_order.code %}">{{ issue.work_order.code }}</a>
+        · {{ issue.warehouse.name|default:issue.warehouse.code }}
+        <span class="cp-wh-muted">({{ issue.warehouse.code }})</span>
+      </div>
+      <table class="cp-table">
+        <thead><tr><th>{% translate "Məhsul" %}</th><th>{% translate "Tələb" %}</th><th>{% translate "Faktiki" %}</th><th>{% translate "Vahid qiymət" %}</th></tr></thead>
+        <tbody>
+          {% for line in issue.lines.all %}
+          <tr>
+            <td>{{ line.sku.code }} — {{ line.sku.name }}</td>
+            <td>{{ line.requested_qty|floatformat:"-3" }} {{ line.sku.unit }}</td>
+            <td>{% if can_confirm_issue %}<input class="cp-input" name="issued_qty_{{ line.id }}" value="{{ line.requested_qty|unlocalize }}" inputmode="decimal" aria-label="{% translate 'Faktiki miqdar' %} {{ line.sku.code }}">{% else %}{{ line.requested_qty|floatformat:"-3" }}{% endif %}</td>
+            <td>{% if can_confirm_issue %}<input class="cp-input" name="unit_cost_{{ line.id }}" value="{{ line.unit_cost|unlocalize }}" inputmode="decimal">{% else %}{{ line.unit_cost }}{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if can_confirm_issue %}<button class="cp-btn mt-2" type="submit">{% translate "Çıxışı təsdiqlə" %}</button>{% else %}<p class="cp-wh-muted">{% translate "Təsdiq anbar üçündür." %}</p>{% endif %}
+    </form>
+    {% endfor %}
+    {% else %}
+    <p class="cp-wh-empty" style="padding:12px 0;">{% translate "Təsdiq gözləyən material verilişi yoxdur." %}</p>
+    {% endif %}
+  </div>
+
+  <div class="cp-wh-layout">
+    <article class="cp-wh-panel">
+      <div class="cp-wh-panel-bar">
+        <h3>
+          {% if view == 'low' %}{% translate "Minimuma çatanlar" %}
+          {% elif view == 'incoming' %}{% translate "Qəbul gözləyən sifarişlər" %}
+          {% else %}{% translate "Məhsullar və qalıqlar" %}{% endif %}
+        </h3>
+        <form method="get" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input type="hidden" name="view" value="{{ view }}">
+          {% if warehouse_id %}<input type="hidden" name="warehouse" value="{{ warehouse_id }}">{% endif %}
+          <label class="sr-only" for="cp-wh-q">{% translate "Siyahıda axtar" %}</label>
+          <input id="cp-wh-q" class="cp-wh-search" type="search" name="q" value="{{ q }}"
+                 placeholder="{% translate 'Ad və ya kod üzrə axtar' %}"
+                 aria-label="{% translate 'Siyahıda axtar' %}">
+          <button class="cp-btn-ghost" type="submit">{% translate "Axtar" %}</button>
+        </form>
+      </div>
+
+      <div class="cp-wh-scroll">
+        {% if rows_page %}
+        <table class="cp-wh-table">
+          <thead>
+            <tr>
+              {% if view == 'incoming' %}
+              <th>{% translate "Sifariş / məhsul" %}</th>
+              <th>{% translate "Anbar" %}</th>
+              <th>{% translate "Sifariş" %}</th>
+              <th>{% translate "Qalan" %}</th>
+              {% else %}
+              <th>{% translate "Məhsul / kod" %}</th>
+              <th>{% translate "Anbar" %}</th>
+              <th>{% translate "Fiziki" %}</th>
+              <th>{% translate "Verilə bilən" %}</th>
+              {% endif %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows_page %}
+            {% if view == 'incoming' %}
+            <tr class="{% if selected_row and selected_row.row_key == row.row_key %}is-selected{% endif %}">
+              <td>
+                <a class="cp-wh-name"
+                   href="?view=incoming{% if warehouse_id %}&warehouse={{ warehouse_id }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}&sel_line={{ row.line.id }}{% if rows_page.number > 1 %}&page={{ rows_page.number }}{% endif %}">
+                  {{ row.name }}
+                </a>
+                <small>{{ row.po.code }}{% if row.sku %} · {{ row.sku.code }}{% endif %}</small>
+              </td>
+              <td>{{ row.destination_label }}</td>
+              <td>{{ row.ordered_qty|floatformat:"-3" }} {% if row.unit %}{{ row.unit }}{% endif %}</td>
+              <td><b>{{ row.remaining_qty|floatformat:"-3" }}</b>{% if row.unit %} {{ row.unit }}{% endif %}</td>
+            </tr>
+            {% else %}
+            <tr class="{% if selected_row and selected_row.row_key == row.row_key %}is-selected{% endif %}">
+              <td>
+                <a class="cp-wh-name"
+                   href="?view={{ view }}{% if warehouse_id %}&warehouse={{ warehouse_id }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}&sel_sku={{ row.sku.code|urlencode }}&sel_wh={{ row.warehouse.id }}{% if rows_page.number > 1 %}&page={{ rows_page.number }}{% endif %}">
+                  {{ row.sku.name }}
+                </a>
+                <small>{{ row.sku.code }}</small>
+              </td>
+              <td>{{ row.warehouse.name|default:row.warehouse.code }}</td>
+              <td>{{ row.quantity|floatformat:"-3" }} {{ row.unit }}</td>
+              <td><b>{{ row.available_quantity|floatformat:"-3" }}</b> {{ row.unit }}</td>
+            </tr>
+            {% endif %}
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="cp-wh-empty">
+          {% if sku_catalog_empty and can_edit_warehouse %}
+            <p>{% translate "Kataloq boşdur." %}</p>
+            <p><a class="cp-btn" href="{% url 'erp:warehouse_sku_create' %}">{% translate "Yeni məhsul" %}</a></p>
+          {% elif q %}
+            <p>{% translate "Uyğun qeyd tapılmadı." %}</p>
+          {% elif view == 'low' %}
+            <p>{% translate "Minimum həddə çatan məhsul yoxdur." %}</p>
+          {% elif view == 'incoming' %}
+            <p>{% translate "Qəbul gözləyən sifariş yoxdur." %}</p>
+          {% else %}
+            <p>{% translate "Göstəriləcək qalıq yoxdur." %}
+              {% if can_edit_warehouse %}
+              <a href="{% url 'erp:warehouse_sku_create' %}">{% translate "Yeni məhsul" %}</a>
+              {% endif %}
+            </p>
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+
+      {% if rows_page.has_other_pages %}
+      <p class="cp-wh-muted" style="margin-top:12px;">
+        {% if rows_page.has_previous %}
+        <a href="?view={{ view }}{% if warehouse_id %}&warehouse={{ warehouse_id }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}&page={{ rows_page.previous_page_number }}">{% translate "Əvvəl" %}</a>
+        {% endif %}
+        {{ rows_page.number }}/{{ rows_page.paginator.num_pages }}
+        {% if rows_page.has_next %}
+        <a href="?view={{ view }}{% if warehouse_id %}&warehouse={{ warehouse_id }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}&page={{ rows_page.next_page_number }}">{% translate "Sonra" %}</a>
+        {% endif %}
+      </p>
+      {% endif %}
+    </article>
+
+    <aside class="cp-wh-panel cp-wh-detail" aria-live="polite">
+      {% if selected_row and view == 'incoming' %}
+        <small>{{ selected_row.po.code }} · {{ selected_row.destination_label }}</small>
+        <h3>{{ selected_row.name }}</h3>
+        <section>
+          <span class="cp-wh-big">{{ selected_row.remaining_qty|floatformat:"-3" }}</span>
+          {% if selected_row.unit %} {{ selected_row.unit }}{% endif %}
+          <p class="cp-wh-muted">{% translate "Qəbulu gözlənilir" %}</p>
+        </section>
+        <section>
+          <div class="cp-wh-row"><span>{% translate "Sifariş edilib" %}</span><b>{{ selected_row.ordered_qty|floatformat:"-3" }}{% if selected_row.unit %} {{ selected_row.unit }}{% endif %}</b></div>
+          <div class="cp-wh-row"><span>{% translate "Qəbul edilib" %}</span><b>{{ selected_row.received_qty|floatformat:"-3" }}{% if selected_row.unit %} {{ selected_row.unit }}{% endif %}</b></div>
+          <div class="cp-wh-row"><span>{% translate "Qalan" %}</span><b>{{ selected_row.remaining_qty|floatformat:"-3" }}{% if selected_row.unit %} {{ selected_row.unit }}{% endif %}</b></div>
+        </section>
+        <p class="cp-wh-note">{{ selected_row.destination_label }}</p>
+        <p style="margin-top:12px;">
+          {% url 'erp:procurement_po_detail' selected_row.po.code as po_card_url %}
+          <a class="cp-btn" href="{{ po_card_url|with_from:request }}">{% translate "Sifariş kartı" %}: {{ selected_row.po.code }}</a>
+        </p>
+        {% if selected_row.sku %}
+        <p style="margin-top:8px;">
+          {% url 'erp:warehouse_sku_detail' selected_row.sku.code as sku_card_url %}
+          <a href="{{ sku_card_url|with_from:request }}">{% translate "Məhsul kartı" %}</a>
+        </p>
+        {% endif %}
+
+      {% elif selected_row %}
+        <small>{{ selected_row.sku.code }} · {{ selected_row.warehouse.name|default:selected_row.warehouse.code }}</small>
+        <h3>{{ selected_row.sku.name }}</h3>
+        <section>
+          <span class="cp-wh-big">{{ selected_row.available_quantity|floatformat:"-3" }}</span> {{ selected_row.unit }}
+          <p class="cp-wh-muted">{% translate "Verilə bilən qalıq" %}</p>
+        </section>
+        <section>
+          <div class="cp-wh-row"><span>{% translate "Fiziki qalıq" %}</span><b>{{ selected_row.quantity|floatformat:"-3" }} {{ selected_row.unit }}</b></div>
+          <div class="cp-wh-row"><span>{% translate "Rezerv" %}</span><b>{{ selected_row.reserved_quantity|floatformat:"-3" }} {{ selected_row.unit }}</b></div>
+          <div class="cp-wh-row"><span>{% translate "Minimum" %}</span><b>{% if selected_row.reorder_level > 0 %}{{ selected_row.reorder_level|floatformat:"-3" }} {{ selected_row.unit }}{% else %}{% translate "Deaktiv" %}{% endif %}</b></div>
+        </section>
+        <span class="cp-wh-pill {% if selected_row.is_low %}is-warn{% endif %}">
+          {% if selected_row.is_low %}{% translate "Minimum həddə çatıb" %}{% else %}{% translate "Kifayət qədər var" %}{% endif %}
+        </span>
+
+        {% if other_balances %}
+        <h4>{% translate "Digər anbarda" %}</h4>
+        {% for ob in other_balances %}
+        <p>
+          <a href="?view={{ view }}{% if warehouse_id %}&warehouse={{ warehouse_id }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}&sel_sku={{ ob.sku.code|urlencode }}&sel_wh={{ ob.warehouse.id }}">
+            {{ ob.warehouse.name|default:ob.warehouse.code }}
+          </a>
+          · {{ ob.quantity|floatformat:"-3" }} {{ ob.unit }}
+          <span class="cp-wh-muted">({% translate "verilə bilən" %} {{ ob.available_quantity|floatformat:"-3" }})</span>
+        </p>
+        {% endfor %}
+        {% endif %}
+
+        <div class="cp-wh-actions-strip" style="margin-top:16px;">
+          {% url 'erp:warehouse_sku_detail' selected_row.sku.code as sku_detail_url %}
+          <a class="cp-btn" href="{{ sku_detail_url|with_from:request }}">{% translate "Məhsul kartı" %}</a>
+          {% if can_create_pr and selected_row.is_low %}
+          <form method="post" style="display:inline;">
             {% csrf_token %}
             <input type="hidden" name="action" value="create_pr">
-            <input type="hidden" name="stock_id" value="{{ s.id }}">
-            <input type="hidden" name="submit_token" value="{{ submit_token }}-pr-{{ s.id }}">
-            <button class="cp-btn-ghost" style="font-size:12px;">{% translate "PR yarat" %}</button>
+            <input type="hidden" name="sku_warehouse_id" value="{{ selected_row.link.id }}">
+            <input type="hidden" name="submit_token" value="{{ submit_token }}-pr-{{ selected_row.link.id }}">
+            <button class="cp-btn-ghost" type="submit">{% translate "PR yarat" %}</button>
           </form>
           {% endif %}
-        </td>
-      </tr>
-      {% empty %}
-      <tr><td colspan="6" class="cp-meta">{% translate "Aşağı stok yoxdur." %}</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
-{% endif %}
+        </div>
 
-{% if open_issues %}
-<div class="cp-card p-card mb-4">
-  <h3 class="cp-section">{% translate "Açıq çıxış sənədləri" %}</h3>
-  <p class="cp-meta">{% translate "Faktiki miqdarı yazın. Tələbdən az ola bilər. Təsdiqdən sonra anbar azalır." %}</p>
-  {% for issue in open_issues %}
-  <form method="post" class="wo-issue mb-3">
-    {% csrf_token %}
-    <input type="hidden" name="action" value="confirm_issue">
-    <input type="hidden" name="issue_id" value="{{ issue.id }}">
-    <input type="hidden" name="submit_token" value="{{ submit_token }}-iss-{{ issue.id }}">
-    <div><strong>{{ issue.code }}</strong> · <a href="{% url 'erp:work_order_detail' issue.work_order.code %}">{{ issue.work_order.code }}</a> · {{ issue.warehouse.code }}</div>
-    <table class="cp-table">
-      <thead><tr><th>{% translate "Məhsul" %}</th><th>{% translate "Tələb" %}</th><th>{% translate "Faktiki" %}</th><th>{% translate "Vahid qiymət" %}</th></tr></thead>
-      <tbody>
-        {% for line in issue.lines.all %}
-        <tr>
-          <td>{{ line.sku.code }} — {{ line.sku.name }}</td>
-          <td>{{ line.requested_qty }}</td>
-          <td>{% if can_confirm_issue %}<input class="cp-input" name="issued_qty_{{ line.id }}" value="{{ line.requested_qty|unlocalize }}" inputmode="decimal">{% else %}{{ line.requested_qty }}{% endif %}</td>
-          <td>{% if can_confirm_issue %}<input class="cp-input" name="unit_cost_{{ line.id }}" value="{{ line.unit_cost|unlocalize }}" inputmode="decimal">{% else %}{{ line.unit_cost }}{% endif %}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    {% if can_confirm_issue %}<button class="cp-btn mt-2">{% translate "Çıxışı təsdiqlə" %}</button>{% else %}<p class="cp-meta">{% translate "Təsdiq anbar üçündür." %}</p>{% endif %}
-  </form>
-  {% endfor %}
-</div>
-{% endif %}
+        {% if can_edit_warehouse %}
+        <form method="post" class="cp-wh-adjust">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="adjust_stock">
+          <input type="hidden" name="sku_id" value="{{ selected_row.sku.id }}">
+          <input type="hidden" name="warehouse_id" value="{{ selected_row.warehouse.id }}">
+          <input type="hidden" name="submit_token" value="{{ submit_token }}-adj-{{ selected_row.link.id }}">
+          <strong>{% translate "Stok düzəlişi" %}</strong>
+          <p class="cp-wh-muted" style="margin:0;">{% translate "Yeni miqdar mütləq qiymətdir. Səbəb məcburidir." %}</p>
+          <label>
+            <span class="cp-meta">{% translate "Yeni miqdar" %} ({{ selected_row.unit }})</span>
+            <input class="cp-input" name="quantity" required inputmode="decimal" value="{{ selected_row.quantity|unlocalize }}">
+          </label>
+          <label>
+            <span class="cp-meta">{% translate "Səbəb" %}</span>
+            <input class="cp-input" name="reason" required maxlength="255">
+          </label>
+          <button class="cp-btn" type="submit">{% translate "Düzəlt" %}</button>
+        </form>
+        {% endif %}
 
-<div class="cp-card p-card mb-4">
-  <h3 class="cp-section">{% translate "SKU siyahısı" %}</h3>
-  <table class="cp-table">
-    <thead><tr><th>SKU</th><th>{% translate "Ad" %}</th><th>{% translate "Vahid" %}</th><th>{% translate "Min stok" %}</th></tr></thead>
-    <tbody>
-      {% for sku in skus_page %}
-      <tr>
-        <td><a href="{% url 'erp:warehouse_sku_detail' sku.code %}">{{ sku.code }}</a></td>
-        <td>{{ sku.name }}</td>
-        <td>{{ sku.unit }}</td>
-        <td>{{ sku.reorder_level }}</td>
-      </tr>
-      {% empty %}
-      <tr><td colspan="4" class="cp-meta">{% translate "SKU yoxdur." %}{% if can_edit_warehouse %} <a href="{% url 'erp:warehouse_sku_create' %}">{% translate "Yarat" %}</a>{% endif %}</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% if skus_page.has_other_pages %}
-  <p class="cp-meta mt-2">
-    {% if skus_page.has_previous %}<a href="?q={{ q }}&warehouse={{ warehouse_id }}{% if low_only %}&low=1{% endif %}&sku_page={{ skus_page.previous_page_number }}">{% translate "Əvvəl" %}</a>{% endif %}
-    {{ skus_page.number }}/{{ skus_page.paginator.num_pages }}
-    {% if skus_page.has_next %}<a href="?q={{ q }}&warehouse={{ warehouse_id }}{% if low_only %}&low=1{% endif %}&sku_page={{ skus_page.next_page_number }}">{% translate "Sonra" %}</a>{% endif %}
-  </p>
-  {% endif %}
-</div>
-
-<div class="grid gap-4" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
-  <div class="cp-card p-card">
-    <h3 class="cp-section">{% translate "Stok" %}</h3>
-    <table class="cp-table">
-      <thead><tr><th>SKU</th><th>{% translate "Anbar" %}</th><th>{% translate "Miqdar" %}</th><th>{% translate "Rezerv" %}</th><th>{% translate "Mövcud" %}</th></tr></thead>
-      <tbody>
-        {% for s in stocks_page %}
-        <tr>
-          <td><a href="{% url 'erp:warehouse_sku_detail' s.sku.code %}">{{ s.sku.code }}</a></td>
-          <td>{{ s.warehouse.code }}</td>
-          <td>{{ s.quantity }}</td>
-          <td>{{ s.reserved_quantity }}</td>
-          <td>{{ s.available_quantity }}</td>
-        </tr>
-        {% empty %}<tr><td colspan="5" class="cp-meta">{% translate "Boş" %}</td></tr>{% endfor %}
-      </tbody>
-    </table>
-    {% if stocks_page.has_other_pages %}
-    <p class="cp-meta mt-2">
-      {% if stocks_page.has_previous %}<a href="?q={{ q }}&warehouse={{ warehouse_id }}{% if low_only %}&low=1{% endif %}&stock_page={{ stocks_page.previous_page_number }}">{% translate "Əvvəl" %}</a>{% endif %}
-      {{ stocks_page.number }}/{{ stocks_page.paginator.num_pages }}
-      {% if stocks_page.has_next %}<a href="?q={{ q }}&warehouse={{ warehouse_id }}{% if low_only %}&low=1{% endif %}&stock_page={{ stocks_page.next_page_number }}">{% translate "Sonra" %}</a>{% endif %}
-    </p>
-    {% endif %}
+      {% else %}
+        <small>{% translate "Göstəriləcək qeyd yoxdur." %}</small>
+        {% if can_edit_warehouse and sku_catalog_empty %}
+        <p style="margin-top:16px;">
+          <a class="cp-btn" href="{% url 'erp:warehouse_sku_create' %}">{% translate "Yeni məhsul" %}</a>
+        </p>
+        {% endif %}
+      {% endif %}
+    </aside>
   </div>
-  <div class="cp-card p-card">
-    <h3 class="cp-section">{% translate "Son hərəkətlər" %}</h3>
-    <table class="cp-table">
-      <thead><tr><th>SKU</th><th>{% translate "Tip" %}</th><th>{% translate "Miqdar" %}</th><th>{% translate "Ref" %}</th></tr></thead>
-      <tbody>
-        {% for m in movements_page %}
-        <tr>
-          <td><a href="{% url 'erp:warehouse_sku_detail' m.sku.code %}">{{ m.sku.code }}</a></td>
-          <td>{{ m.get_movement_type_display }}</td>
-          <td>{{ m.quantity }}</td>
-          <td>{{ m.reference|default:"—" }}</td>
-        </tr>
-        {% empty %}<tr><td colspan="4" class="cp-meta">{% translate "Boş" %}</td></tr>{% endfor %}
-      </tbody>
-    </table>
-    {% if movements_page.has_other_pages %}
-    <p class="cp-meta mt-2">
-      {% if movements_page.has_previous %}<a href="?q={{ q }}&warehouse={{ warehouse_id }}{% if low_only %}&low=1{% endif %}&mov_page={{ movements_page.previous_page_number }}">{% translate "Əvvəl" %}</a>{% endif %}
-      {{ movements_page.number }}/{{ movements_page.paginator.num_pages }}
-      {% if movements_page.has_next %}<a href="?q={{ q }}&warehouse={{ warehouse_id }}{% if low_only %}&low=1{% endif %}&mov_page={{ movements_page.next_page_number }}">{% translate "Sonra" %}</a>{% endif %}
-    </p>
-    {% endif %}
+
+  <div class="cp-wh-secondary">
+    <details>
+      <summary>{% translate "Son hərəkətlər" %}</summary>
+      <table class="cp-table mt-2">
+        <thead><tr><th>SKU</th><th>{% translate "Anbar" %}</th><th>{% translate "Tip" %}</th><th>{% translate "Miqdar" %}</th><th>{% translate "Ref" %}</th></tr></thead>
+        <tbody>
+          {% for m in movements_page %}
+          <tr>
+            <td>{% url 'erp:warehouse_sku_detail' m.sku.code as mov_sku_url %}<a href="{{ mov_sku_url|with_from:request }}">{{ m.sku.code }}</a></td>
+            <td>{{ m.warehouse.code }}</td>
+            <td>{{ m.get_movement_type_display }}</td>
+            <td>{{ m.quantity }} {{ m.sku.unit }}</td>
+            <td>{{ m.reference|default:"—" }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="cp-wh-muted">{% translate "Boş" %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if movements_page.has_other_pages %}
+      <p class="cp-wh-muted mt-2">
+        {% if movements_page.has_previous %}
+        <a href="?view={{ view }}{% if warehouse_id %}&warehouse={{ warehouse_id }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}&mov_page={{ movements_page.previous_page_number }}">{% translate "Əvvəl" %}</a>
+        {% endif %}
+        {{ movements_page.number }}/{{ movements_page.paginator.num_pages }}
+        {% if movements_page.has_next %}
+        <a href="?view={{ view }}{% if warehouse_id %}&warehouse={{ warehouse_id }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}&mov_page={{ movements_page.next_page_number }}">{% translate "Sonra" %}</a>
+        {% endif %}
+      </p>
+      {% endif %}
+    </details>
   </div>
 </div>
-
-{% if can_edit_warehouse and warehouses %}
-<div class="cp-card p-card mt-4">
-  <h3 class="cp-section">{% translate "Stok düzəlişi" %}</h3>
-  <p class="cp-meta mb-2">{% translate "Yeni miqdar mütləq qiymətdir (delta deyil). Səbəb məcburidir. SKU redaktəsi stok dəyişmir." %}</p>
-  <form method="post" class="grid-2 gap-2">
-    {% csrf_token %}
-    <input type="hidden" name="action" value="adjust_stock">
-    <input type="hidden" name="submit_token" value="{{ submit_token }}-adj">
-    <label>
-      <span class="cp-meta">SKU</span>
-      <select class="cp-input" name="sku_id" required>
-        <option value="">—</option>
-        {% for sku in skus_page %}
-        <option value="{{ sku.id }}">{{ sku.code }} — {{ sku.name }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <label>
-      <span class="cp-meta">{% translate "Anbar" %}</span>
-      <select class="cp-input" name="warehouse_id" required>
-        {% for wh in warehouses %}
-        <option value="{{ wh.id }}">{{ wh.code }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <label>
-      <span class="cp-meta">{% translate "Yeni miqdar" %}</span>
-      <input class="cp-input" name="quantity" required inputmode="decimal">
-    </label>
-    <label>
-      <span class="cp-meta">{% translate "Səbəb" %}</span>
-      <input class="cp-input" name="reason" required maxlength="255">
-    </label>
-    <button class="cp-btn" type="submit">{% translate "Düzəlt" %}</button>
-  </form>
-</div>
-{% endif %}
 {% endblock %}

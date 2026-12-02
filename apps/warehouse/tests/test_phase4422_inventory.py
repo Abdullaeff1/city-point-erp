@@ -80,6 +80,7 @@ class Phase4422SkuMasterTests(TestCase):
         self.assertEqual(create.status_code, 302)
         sku = SKU.objects.get(code="BOLT-10")
         self.assertEqual(sku.name, "Bolt M10")
+        self.assertEqual(sku.unit, "ədəd")
         self.assertEqual(sku.reorder_level, Decimal("5"))
         self.assertTrue(AuditLog.objects.filter(action="warehouse.sku.create").exists())
 
@@ -90,15 +91,13 @@ class Phase4422SkuMasterTests(TestCase):
             {
                 "action": "update_sku",
                 "name": "Bolt M10 Zinc",
-                "unit": "pcs",
-                "reorder_level": "8",
+                "unit": "ədəd",
                 "submit_token": "upd-1",
             },
         )
         self.assertEqual(upd.status_code, 302)
         sku.refresh_from_db()
         self.assertEqual(sku.name, "Bolt M10 Zinc")
-        self.assertEqual(sku.reorder_level, Decimal("8"))
 
     def test_duplicate_sku_blocked(self):
         create_sku(code="DUP1", name="One", actor=self.fm)
@@ -133,12 +132,19 @@ class Phase4422SkuMasterTests(TestCase):
 
     def test_search_filter_and_pagination_context(self):
         for i in range(3):
-            create_sku(code=f"SRCH{i}", name=f"Search item {i}", actor=self.fm)
+            create_sku(
+                code=f"SRCH{i}",
+                name=f"Search item {i}",
+                warehouses=[{"warehouse_id": self.wh.id, "reorder_level": "0"}],
+                actor=self.fm,
+            )
         self.client.force_login(self.fm)
         resp = self.client.get(reverse("erp:warehouse"), {"q": "SRCH1"})
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "SRCH1")
         self.assertNotContains(resp, "SRCH0")
+        self.assertEqual(resp.context["product_count"], 3)
+        self.assertEqual(resp.context["view"], "products")
 
 
 class Phase4422StockAdjustTests(TestCase):

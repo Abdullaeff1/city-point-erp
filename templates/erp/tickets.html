@@ -1,9 +1,10 @@
 {% extends "erp/base.html" %}
-{% load i18n cp_ui %}
+{% load i18n cp_ui cp_nav %}
 {% block heading %}{% translate "Ticketlər" %}{% endblock %}
 {% block content %}
 <div class="flex gap-2 mb-4" style="justify-content:flex-end;">
-  <a class="cp-btn" href="{% url 'erp:ticket_create' %}">{% translate "Yeni ticket" %}</a>
+  {% url 'erp:ticket_create' as ticket_create_url %}
+  <a class="cp-btn" href="{{ ticket_create_url|with_from:request }}">{% translate "Yeni ticket" %}</a>
 </div>
 <div class="ticket-tabs mb-4">
   {% for item in ticket_tabs %}
@@ -32,7 +33,7 @@
     <tbody>
       {% for t in tickets %}
       <tr>
-        <td><a href="{% url 'erp:ticket_detail' t.code %}">{{ t.code }}</a></td>
+        <td>{% url 'erp:ticket_detail' t.code as ticket_url %}<a href="{{ ticket_url|with_from:request }}">{{ t.code }}</a></td>
         <td>{{ t.company.name }}</td>
         <td>{{ t.category }}{% if t.subcategory %}<br><span class="cp-meta">{{ t.subcategory.name }}</span>{% endif %}</td>
         <td>{{ t.queue.name|default:"—" }}</td>

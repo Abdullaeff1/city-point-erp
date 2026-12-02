@@ -1,0 +1,11 @@
+{% load i18n %}
+{% if portal_show_back and portal_back_href %}
+<a class="cp-portal-back"
+   data-cp-portal-back
+   data-fallback="{{ portal_back_fallback }}"
+   href="{{ portal_back_href }}"
+   aria-label="{% translate 'Geri' %}">
+  <i data-lucide="arrow-left" width="18" height="18" aria-hidden="true"></i>
+  <span>{% translate "Geri" %}</span>
+</a>
+{% endif %}
