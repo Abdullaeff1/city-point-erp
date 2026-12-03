@@ -1565,6 +1565,11 @@ def _can_view_resident_ops(user) -> bool:
     return user.role in {Role.ADMIN, Role.MANAGEMENT}
 
 
+def _can_view_resident_employees(user) -> bool:
+    """Şirkət əməkdaş siyahısı — Admin, Rəhbərlik və Qəbul (yalnız baxış)."""
+    return user.role in {Role.ADMIN, Role.MANAGEMENT, Role.RECEPTION}
+
+
 def _can_view_resident_guests(user) -> bool:
     """Resepsiya qeydləri — Admin, Rəhbərlik və Reception."""
     return user.role in {Role.ADMIN, Role.MANAGEMENT, Role.RECEPTION}
@@ -1722,7 +1727,7 @@ class ResidentDetailView(StaffRequiredMixin, TemplateView):
                 "employees": company.employees.filter(is_active=True),
                 "can_view_resident_ops": can_drill,
                 "can_view_resident_guests": can_guests,
-                "can_view_employees": can_drill,
+                "can_view_employees": _can_view_resident_employees(self.request.user),
             }
         )
         if can_guests:
@@ -1812,10 +1817,10 @@ class ResidentGuestsView(RoleRequiredMixin, TemplateView):
 
 
 class ResidentEmployeesAccessView(RoleRequiredMixin, TemplateView):
-    """Tenant şirkət işçiləri + giriş/çıxış — Admin / Rəhbərlik."""
+    """Tenant şirkət işçiləri + giriş/çıxış — Admin, Rəhbərlik və Qəbul (baxış)."""
 
     template_name = "erp/resident_employees.html"
-    allowed_roles = (Role.ADMIN, Role.MANAGEMENT)
+    allowed_roles = (Role.ADMIN, Role.MANAGEMENT, Role.RECEPTION)
 
     def get_company(self):
         return _resident_company(self.kwargs["slug"])
@@ -1886,10 +1891,10 @@ class ResidentAccessExportView(RoleRequiredMixin, View):
 
 
 class ResidentEmployeeAccessDetailView(RoleRequiredMixin, TemplateView):
-    """Əməkdaş giriş/çıxış detal — Admin / Rəhbərlik."""
+    """Əməkdaş giriş/çıxış detal — Admin, Rəhbərlik və Qəbul (baxış)."""
 
     template_name = "erp/resident_employee_access_detail.html"
-    allowed_roles = (Role.ADMIN, Role.MANAGEMENT)
+    allowed_roles = (Role.ADMIN, Role.MANAGEMENT, Role.RECEPTION)
 
     def get_employee(self):
         return get_object_or_404(
@@ -1903,6 +1908,8 @@ class ResidentEmployeeAccessDetailView(RoleRequiredMixin, TemplateView):
         from apps.residents.services import deactivate_resident_employee
 
         employee = self.get_employee()
+        if request.user.role not in {Role.ADMIN, Role.MANAGEMENT}:
+            raise PermissionDenied(_("Əməkdaşı deaktiv etmək icazəniz yoxdur."))
         if request.POST.get("action") == "deactivate":
             if not employee.is_active:
                 messages.info(request, _("Əməkdaş artıq deaktivdir."))
@@ -1926,7 +1933,11 @@ class ResidentEmployeeAccessDetailView(RoleRequiredMixin, TemplateView):
             {
                 "employee": employee,
                 "company": employee.company,
-                "can_deactivate_employee": employee.is_active,
+                "can_deactivate_employee": employee.is_active
+                and self.request.user.role in {Role.ADMIN, Role.MANAGEMENT},
+                "can_export_access": user_has_permission(
+                    self.request.user, "residents.export_access"
+                ),
                 **period,
             }
         )

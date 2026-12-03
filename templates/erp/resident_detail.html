@@ -70,7 +70,7 @@
 
 <div class="grid-4 mb-4">
   <div class="cp-card p-card-sm"><div class="cp-meta">{% translate "Sahə" %}</div><div style="font-weight:700;">{% for s in spaces %}{{ s.short_label }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}{% if parking_assignments %} · {% translate "Parkinq" %}: {% for p in parking_assignments %}{{ p.spot.code }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</div></div>
-  {% if can_view_resident_ops %}
+  {% if can_view_employees %}
   <a class="cp-card p-card-sm" href="{% url 'erp:resident_employees' company.slug %}" style="text-decoration:none;color:inherit;"><div class="cp-meta">{% translate "Əməkdaşlar" %}</div><div class="cp-metric" style="font-size:24px;">{{ employees.count }}</div></a>
   {% else %}
   <div class="cp-card p-card-sm"><div class="cp-meta">{% translate "Əməkdaşlar" %}</div><div class="cp-metric" style="font-size:24px;">{{ employees.count }}</div></div>

@@ -98,6 +98,9 @@ class WarehouseDeskUiTests(TestCase):
         self.assertEqual(clean.context["selected_row"]["warehouse"].pk, self.wh_clean.pk)
         self.assertEqual(clean.context["selected_row"]["quantity"], Decimal("4"))
         self.assertEqual(clean.context["selected_row"]["available_quantity"], Decimal("4"))
+        self.assertContains(clean, "cp-warehouse-desk.js")
+        self.assertContains(clean, 'class="cp-wh-pick is-selected"')
+        self.assertContains(clean, f"sel_sku={sku.code}&sel_wh={self.wh_clean.id}&detail=1")
 
         repair = self.client.get(
             reverse("erp:warehouse"),

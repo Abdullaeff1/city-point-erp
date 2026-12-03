@@ -162,14 +162,45 @@ class ResidentGuestPeriodTests(TestCase):
         self.assertContains(guests, "AA1234567")
         self.assertNotContains(guests, mask_fin("AA1234567"))
         self.assertNotContains(detail, "Açıq ticket")
-        self.assertNotContains(detail, reverse("erp:resident_employees", args=[self.company.slug]))
+        self.assertContains(detail, reverse("erp:resident_employees", args=[self.company.slug]))
+        self.assertTrue(detail.context["can_view_employees"])
         self.assertContains(residents, "aktiv əməkdaş")
         self.assertNotContains(residents, "Bugünkü qonaq")
         self.assertNotContains(residents, 'class="cp-meta resident-status"')
         emp_counts = {c.slug: c.employee_count for c in residents.context["companies"]}
         self.assertEqual(emp_counts[self.company.slug], 0)
-        self.assertEqual(self.client.get(self.employees).status_code, 302)
+        ResidentEmployee.objects.create(
+            company=self.company, full_name="Ryumka Worker", is_active=True
+        )
+        ResidentEmployee.objects.create(
+            company=self.other, full_name="Other Worker", is_active=True
+        )
+        staff = self.client.get(self.employees)
+        self.assertEqual(staff.status_code, 200)
+        self.assertContains(staff, "Ryumka Worker")
+        self.assertNotContains(staff, "Other Worker")
+        self.assertNotContains(staff, "Excel yüklə")
+        other_staff = self.client.get(
+            reverse("erp:resident_employees", args=[self.other.slug])
+        )
+        self.assertEqual(other_staff.status_code, 200)
+        self.assertContains(other_staff, "Other Worker")
+        person = ResidentEmployee.objects.get(full_name="Ryumka Worker")
+        person_page = self.client.get(
+            reverse("erp:resident_employee_access", args=[self.company.slug, person.pk])
+        )
+        self.assertEqual(person_page.status_code, 200)
+        self.assertContains(person_page, "Ryumka Worker")
+        self.assertNotContains(person_page, "Excel yüklə")
+        self.assertNotContains(person_page, "Deaktiv et")
+        self.assertFalse(person_page.context["can_deactivate_employee"])
         self.assertEqual(self.client.get(self.tickets).status_code, 302)
+        self.assertEqual(
+            self.client.get(
+                reverse("erp:resident_access_export", args=[self.company.slug])
+            ).status_code,
+            302,
+        )
 
     def test_fm_and_desk_cannot_see_guest_counters(self):
         for user in (self.fm, self.desk):

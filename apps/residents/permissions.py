@@ -37,7 +37,7 @@ def user_can_view_resident_directory(user) -> bool:
 
 
 def user_can_view_resident_ops_summary(user) -> bool:
-    """Reception: yalnız ad, status, mərtəbə/sahə (+ qonaq)."""
+    """Kart xülasəsi: ad, status, mərtəbə/sahə. Qəbul əməkdaş siyahısına ayrıca baxır."""
     if not user or not getattr(user, "is_authenticated", False):
         return False
     return user.role in {

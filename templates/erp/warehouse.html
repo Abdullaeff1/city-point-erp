@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="{% static 'css/cp-warehouse.css' %}">
 {% endblock %}
 {% block content %}
-<div class="cp-wh-desk">
+<div class="cp-wh-desk{% if selected_row and request.GET.detail == '1' %} is-detail-open{% endif %}">
 
   <div class="cp-wh-hero">
     <div>
@@ -106,7 +106,7 @@
   </div>
 
   <div class="cp-wh-layout">
-    <article class="cp-wh-panel">
+    <article class="cp-wh-panel cp-wh-list">
       <div class="cp-wh-panel-bar">
         <h3>
           {% if view == 'low' %}{% translate "Minimuma çatanlar" %}
@@ -145,12 +145,13 @@
           <tbody>
             {% for row in rows_page %}
             {% if view == 'incoming' %}
-            <tr class="{% if selected_row and selected_row.row_key == row.row_key %}is-selected{% endif %}">
+            <tr class="cp-wh-pick{% if selected_row and selected_row.row_key == row.row_key %} is-selected{% endif %}"
+                data-row-key="{{ row.row_key }}"
+                data-select-url="?view=incoming{% if warehouse_id %}&warehouse={{ warehouse_id }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}{% if rows_page.number > 1 %}&page={{ rows_page.number }}{% endif %}&sel_line={{ row.line.id }}&detail=1"
+                tabindex="0"
+                aria-selected="{% if selected_row and selected_row.row_key == row.row_key %}true{% else %}false{% endif %}">
               <td>
-                <a class="cp-wh-name"
-                   href="?view=incoming{% if warehouse_id %}&warehouse={{ warehouse_id }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}&sel_line={{ row.line.id }}{% if rows_page.number > 1 %}&page={{ rows_page.number }}{% endif %}">
-                  {{ row.name }}
-                </a>
+                <span class="cp-wh-name">{{ row.name }}</span>
                 <small>{{ row.po.code }}{% if row.sku %} · {{ row.sku.code }}{% endif %}</small>
               </td>
               <td>{{ row.destination_label }}</td>
@@ -158,12 +159,13 @@
               <td><b>{{ row.remaining_qty|floatformat:"-3" }}</b>{% if row.unit %} {{ row.unit }}{% endif %}</td>
             </tr>
             {% else %}
-            <tr class="{% if selected_row and selected_row.row_key == row.row_key %}is-selected{% endif %}">
+            <tr class="cp-wh-pick{% if selected_row and selected_row.row_key == row.row_key %} is-selected{% endif %}"
+                data-row-key="{{ row.row_key }}"
+                data-select-url="?view={{ view }}{% if warehouse_id %}&warehouse={{ warehouse_id }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}{% if rows_page.number > 1 %}&page={{ rows_page.number }}{% endif %}&sel_sku={{ row.sku.code|urlencode }}&sel_wh={{ row.warehouse.id }}&detail=1"
+                tabindex="0"
+                aria-selected="{% if selected_row and selected_row.row_key == row.row_key %}true{% else %}false{% endif %}">
               <td>
-                <a class="cp-wh-name"
-                   href="?view={{ view }}{% if warehouse_id %}&warehouse={{ warehouse_id }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}&sel_sku={{ row.sku.code|urlencode }}&sel_wh={{ row.warehouse.id }}{% if rows_page.number > 1 %}&page={{ rows_page.number }}{% endif %}">
-                  {{ row.sku.name }}
-                </a>
+                <span class="cp-wh-name">{{ row.sku.name }}</span>
                 <small>{{ row.sku.code }}</small>
               </td>
               <td>{{ row.warehouse.name|default:row.warehouse.code }}</td>
@@ -209,6 +211,11 @@
       {% endif %}
     </article>
 
+    <div class="cp-wh-detail-wrap">
+      {% if selected_row %}
+      <a class="cp-btn-ghost cp-wh-back"
+         href="?view={{ view }}{% if warehouse_id %}&warehouse={{ warehouse_id }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}{% if rows_page.number > 1 %}&page={{ rows_page.number }}{% endif %}{% if view == 'incoming' and selected_row.line %}&sel_line={{ selected_row.line.id }}{% elif selected_row.sku %}&sel_sku={{ selected_row.sku.code|urlencode }}&sel_wh={{ selected_row.warehouse.id }}{% endif %}">{% translate "← Siyahıya qayıt" %}</a>
+      {% endif %}
     <aside class="cp-wh-panel cp-wh-detail" aria-live="polite">
       {% if selected_row and view == 'incoming' %}
         <small>{{ selected_row.po.code }} · {{ selected_row.destination_label }}</small>
@@ -255,7 +262,8 @@
         <h4>{% translate "Digər anbarda" %}</h4>
         {% for ob in other_balances %}
         <p>
-          <a href="?view={{ view }}{% if warehouse_id %}&warehouse={{ warehouse_id }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}&sel_sku={{ ob.sku.code|urlencode }}&sel_wh={{ ob.warehouse.id }}">
+          <a href="?view={{ view }}{% if warehouse_id %}&warehouse={{ warehouse_id }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}{% if rows_page.number > 1 %}&page={{ rows_page.number }}{% endif %}&sel_sku={{ ob.sku.code|urlencode }}&sel_wh={{ ob.warehouse.id }}&detail=1"
+             data-select-url="?view={{ view }}{% if warehouse_id %}&warehouse={{ warehouse_id }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}{% if rows_page.number > 1 %}&page={{ rows_page.number }}{% endif %}&sel_sku={{ ob.sku.code|urlencode }}&sel_wh={{ ob.warehouse.id }}&detail=1">
             {{ ob.warehouse.name|default:ob.warehouse.code }}
           </a>
           · {{ ob.quantity|floatformat:"-3" }} {{ ob.unit }}
@@ -308,6 +316,7 @@
         {% endif %}
       {% endif %}
     </aside>
+    </div>
   </div>
 
   <div class="cp-wh-secondary">
@@ -343,4 +352,5 @@
     </details>
   </div>
 </div>
+<script src="{% static 'js/cp-warehouse-desk.js' %}"></script>
 {% endblock %}
