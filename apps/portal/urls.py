@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.portal import views
+from apps.portal import views, ventilation_views
 
 app_name = "portal"
 
@@ -10,6 +10,17 @@ urlpatterns = [
     path("company/", views.CompanyProfileView.as_view(), name="company_profile"),
     path("spaces/", views.SpacesView.as_view(), name="spaces"),
     path("spaces/<str:code>/", views.SpaceDetailView.as_view(), name="space_detail"),
+    path("ventilation/", ventilation_views.PortalVentilationIndexView.as_view(), name="ventilation"),
+    path(
+        "ventilation/c/<int:company_id>/floors/<int:floor_id>/",
+        ventilation_views.PortalVentilationFloorView.as_view(),
+        name="ventilation_floor",
+    ),
+    path(
+        "ventilation/c/<int:company_id>/devices/<int:pk>/launch/",
+        ventilation_views.PortalVentilationDeviceLaunchView.as_view(),
+        name="ventilation_device_launch",
+    ),
     path(
         "drawings/<int:pk>/request/",
         views.PortalDrawingAccessRequestView.as_view(),

@@ -1,0 +1,60 @@
+{% extends "portal/base.html" %}
+{% load i18n %}
+{% block heading %}{{ page_title }}{% endblock %}
+{% block content %}
+<section class="cp-panel">
+  <p class="cp-muted" style="margin-top:0">
+    {% blocktranslate with name=company.name %}Şirkət: {{ name }}{% endblocktranslate %}
+  </p>
+
+  {% if has_private_plan %}
+  <p>{% translate "Şirkət planı" %}</p>
+  {% else %}
+  <div class="cp-vent-empty" role="status" style="background:#fff8e8;border:1px solid #f0d9a0;border-radius:8px;padding:.85rem 1rem;margin-bottom:1rem">
+    <p style="margin:0">{% translate "Bu sahə üçün plan hələ hazırlanmayıb" %}</p>
+    <p class="cp-muted" style="margin:.35rem 0 0">
+      {% translate "Tam mərtəbə cizgisi digər icarəçilərin sahələrini ehtiva etdiyi üçün göstərilmir. Aşağıda yalnız sizin təsdiqlənmiş cihazlarınız var." %}
+    </p>
+  </div>
+  {% endif %}
+
+  {% if devices %}
+  <div class="table-wrap">
+    <table class="cp-table">
+      <thead>
+        <tr>
+          <th>{% translate "Nömrə" %}</th>
+          <th>{% translate "Kod" %}</th>
+          <th>{% translate "Sahə" %}</th>
+          <th>{% translate "İdarəetmə" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in devices %}
+        <tr>
+          <td><strong>{{ row.device.display_label }}</strong></td>
+          <td>{{ row.device.equipment_code }}</td>
+          <td>{{ row.device.space.area_code }}</td>
+          <td>
+            {% if row.launch_allowed and row.has_bms %}
+              <a href="{% url 'portal:ventilation_device_launch' company_id=company.id pk=row.device.pk %}" target="_blank" rel="noopener noreferrer">{% translate "Webservis" %}</a>
+            {% elif row.has_bms %}
+              <span class="cp-muted">{% translate "Keçid rezidentlər üçün hələ aktiv deyil" %}</span>
+            {% else %}
+              <span class="cp-muted">{% translate "İdarəetmə keçidi hələ əlavə edilməyib" %}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p>{% translate "Bu mərtəbədə sizin üçün təsdiqlənmiş fankoil yoxdur." %}</p>
+  {% endif %}
+
+  <p style="margin-top:1rem">
+    <a class="btn" href="{{ index_url }}">{% translate "Geri" %}</a>
+  </p>
+</section>
+{% endblock %}

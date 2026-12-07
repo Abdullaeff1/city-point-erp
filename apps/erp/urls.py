@@ -10,6 +10,7 @@ from apps.erp import (
     it_views,
     management_views,
     resident_views,
+    ventilation_views,
     views,
 )
 from apps.erp.work_orders import (
@@ -149,6 +150,36 @@ urlpatterns = [
         "building-inventory/",
         views.BuildingInventoryListView.as_view(),
         name="building_inventory",
+    ),
+    path(
+        "ventilation/",
+        ventilation_views.VentilationFloorListView.as_view(),
+        name="ventilation_floors",
+    ),
+    path(
+        "ventilation/floors/<int:floor_id>/",
+        ventilation_views.VentilationFloorPlanView.as_view(),
+        name="ventilation_floor",
+    ),
+    path(
+        "ventilation/floors/<int:floor_id>/base.png",
+        ventilation_views.VentilationPlanImageView.as_view(),
+        name="ventilation_plan_image",
+    ),
+    path(
+        "ventilation/floors/<int:floor_id>/placements/",
+        ventilation_views.VentilationPlacementSaveView.as_view(),
+        name="ventilation_placement_save",
+    ),
+    path(
+        "ventilation/devices/<int:pk>/",
+        ventilation_views.VentilationDeviceDetailView.as_view(),
+        name="ventilation_device",
+    ),
+    path(
+        "ventilation/devices/<int:pk>/launch/",
+        ventilation_views.VentilationDeviceLaunchView.as_view(),
+        name="ventilation_device_launch",
     ),
     path("spaces/<str:code>/edit/", views.SpaceUpdateView.as_view(), name="space_edit"),
     path("spaces/<str:code>/delete/", views.SpaceDeleteView.as_view(), name="space_delete"),

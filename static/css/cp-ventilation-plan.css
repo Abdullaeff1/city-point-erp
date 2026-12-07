@@ -1,0 +1,196 @@
+.cp-vent-layout {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) 1fr;
+  gap: .75rem;
+  align-items: stretch;
+}
+.cp-vent-companies {
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: .75rem .65rem;
+  max-height: min(72vh, 760px);
+  overflow: auto;
+}
+.cp-vent-companies__title {
+  margin: 0 0 .65rem;
+  font-size: .92rem;
+  font-weight: 650;
+}
+.cp-vent-companies__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: none;
+}
+.cp-vent-companies__item {
+  display: flex;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .45rem .55rem;
+  border-radius: 6px;
+  text-decoration: none;
+  color: inherit;
+  font-size: .86rem;
+}
+.cp-vent-companies__item:hover,
+.cp-vent-companies__item.is-active {
+  background: #eef5fb;
+  color: #0b6bcb;
+}
+.cp-vent-companies__count {
+  color: #5c5c5c;
+  font-variant-numeric: tabular-nums;
+}
+.cp-vent-companies__mobile {
+  display: grid;
+  gap: .25rem;
+  font-size: .82rem;
+}
+.cp-vent-companies__audit {
+  margin: .75rem 0 0;
+  font-size: .72rem;
+  line-height: 1.35;
+}
+.cp-vent-main { min-width: 0; }
+.cp-vent-empty {
+  background: #fff8e8;
+  border: 1px solid #f0d9a0;
+  border-radius: 8px;
+  padding: .85rem 1rem;
+  margin-bottom: .65rem;
+}
+.cp-vent-empty p { margin: 0 0 .35rem; }
+.cp-vent-device.has-bms span { text-decoration: underline; text-decoration-thickness: 1px; }
+@media (min-width: 900px) {
+  .cp-vent-companies__list { display: grid; gap: .15rem; }
+  .cp-vent-companies__mobile { display: none; }
+}
+@media (max-width: 899px) {
+  .cp-vent-layout { grid-template-columns: 1fr; }
+  .cp-vent-companies {
+    max-height: none;
+    padding: .55rem .65rem;
+  }
+}
+.cp-vent-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: .75rem;
+}
+.cp-vent-toolbar__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem .5rem;
+  align-items: center;
+  font-size: .92rem;
+}
+.cp-vent-toolbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+.cp-vent-badge {
+  display: inline-block;
+  padding: .1rem .45rem;
+  border-radius: 4px;
+  background: #fff3cd;
+  color: #7a5b00;
+  font-size: .75rem;
+  font-weight: 600;
+}
+.cp-vent-stage {
+  position: relative;
+  height: min(72vh, 760px);
+  min-height: 360px;
+  overflow: hidden;
+  background: #e8e8e4;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  touch-action: none;
+}
+#vent-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.cp-vent-base {
+  display: block;
+  max-width: none;
+  background: #fff;
+  user-select: none;
+  -webkit-user-drag: none;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .1);
+}
+.cp-vent-device {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #192536;
+  font: 700 13px/1 "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  -webkit-tap-highlight-color: transparent;
+  text-decoration: none;
+}
+.cp-vent-device span {
+  pointer-events: none;
+  padding: 1px 3px;
+  border-radius: 3px;
+  text-shadow:
+    0 0 3px #fff, 0 0 6px #fff,
+    1px 0 0 #fff, -1px 0 0 #fff,
+    0 1px 0 #fff, 0 -1px 0 #fff;
+}
+.cp-vent-device:hover span,
+.cp-vent-device:focus-visible span {
+  color: #0b6bcb;
+  outline: 2px solid #0b6bcb;
+  outline-offset: 3px;
+  background: rgba(255, 255, 255, .9);
+}
+.cp-vent-stage.is-editing .cp-vent-device {
+  cursor: grab;
+}
+.cp-vent-stage.is-editing .cp-vent-device.is-dragging {
+  cursor: grabbing;
+  z-index: 3;
+}
+.cp-vent-hint {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 2;
+  background: rgba(255, 255, 255, .92);
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: .4rem .6rem;
+  font-size: .72rem;
+  color: #5c5c5c;
+  max-width: min(90%, 320px);
+}
+.cp-dl > div {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: .35rem 1rem;
+  padding: .35rem 0;
+  border-bottom: 1px solid #eee;
+}
+.cp-dl dt { color: #5c5c5c; margin: 0; }
+.cp-dl dd { margin: 0; }
+@media (max-width: 480px) {
+  .cp-vent-stage { height: min(68vh, 560px); min-height: 280px; }
+  .cp-vent-device { width: 44px; height: 44px; }
+}

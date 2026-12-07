@@ -1,0 +1,75 @@
+{% extends "erp/base.html" %}
+{% load i18n %}
+{% block heading %}{% translate "Fankoil" %} {{ device.equipment_code }}{% endblock %}
+{% block content %}
+<section class="cp-panel" style="max-width:640px">
+  <dl class="cp-dl" style="margin:0">
+    <div><dt>{% translate "Ekran nömrəsi" %}</dt><dd><strong>{{ device.display_label }}</strong></dd></div>
+    <div><dt>{% translate "Avadanlıq kodu" %}</dt><dd>{{ device.equipment_code }}</dd></div>
+    <div><dt>{% translate "Mərtəbə" %}</dt><dd>{{ floor.name }} ({{ floor.code }})</dd></div>
+    <div><dt>{% translate "Bölmə" %}</dt><dd>{{ device.get_section_display|default:device.section }}</dd></div>
+    <div><dt>{% translate "Xidmət növü" %}</dt><dd>{{ device.get_service_kind_display }}</dd></div>
+    <div>
+      <dt>{% translate "Sahə" %}</dt>
+      <dd>
+        {% if device.space %}
+          {{ device.space.area_code }}
+          {% if device.space.resident %} · {{ device.space.resident.name }}{% endif %}
+        {% else %}
+          <span class="cp-muted">—</span>
+        {% endif %}
+      </dd>
+    </div>
+    <div>
+      <dt>{% translate "Webservis" %}</dt>
+      <dd>
+        {% if has_bms_url %}
+          <a class="btn btn-sm" href="{{ launch_url }}" target="_blank" rel="noopener noreferrer">{% translate "İdarəetməni aç" %}</a>
+        {% else %}
+          <span class="cp-muted">{% translate "İdarəetmə keçidi hələ əlavə edilməyib" %}</span>
+        {% endif %}
+      </dd>
+    </div>
+  </dl>
+
+  {% if can_configure_device %}
+  <hr style="margin:1.25rem 0;border:0;border-top:1px solid #eee">
+  <h3 style="margin:0 0 .75rem;font-size:1rem">{% translate "Cihaz konfiqurasiyası" %}</h3>
+  <form method="post" class="cp-form">
+    {% csrf_token %}
+    <label>
+      {% translate "Xidmət növü" %}
+      <select name="service_kind">
+        {% for value,label in service_kind_choices %}
+        <option value="{{ value }}" {% if device.service_kind == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      {% translate "Sahə" %}
+      <select name="space_id">
+        <option value="">—</option>
+        {% for s in floor_spaces %}
+        <option value="{{ s.pk }}" {% if device.space_id == s.pk %}selected{% endif %}>
+          {{ s.area_code }}{% if s.resident %} · {{ s.resident.name }}{% endif %}
+        </option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      {% translate "Webservis idarəetmə URL (HTTPS)" %}
+      <input type="url" name="bms_control_url" value="{{ device.bms_control_url }}" placeholder="https://…">
+    </label>
+    <label>
+      {% translate "Qeyd" %}
+      <input type="text" name="notes" value="{{ device.notes }}" maxlength="255">
+    </label>
+    <button type="submit" class="btn">{% translate "Yadda saxla" %}</button>
+  </form>
+  {% endif %}
+
+  <p style="margin-top:1.25rem">
+    <a class="btn" href="{{ portal_back_override }}">{% translate "Geri" %} · {% translate "Plana qayıt" %}</a>
+  </p>
+</section>
+{% endblock %}

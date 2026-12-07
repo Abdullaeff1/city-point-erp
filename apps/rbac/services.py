@@ -12,6 +12,16 @@ DEFAULT_PERMISSIONS = [
     ("space.edit", "Sahə redaktə", "property"),
     ("property.asset.view", "Avadanlıq / inventar baxış", "property"),
     ("property.asset.edit", "Avadanlıq / inventar redaktə", "property"),
+    (
+        "ventilation.plan.edit",
+        "Havalandırma planı yerləşdirmə redaktəsi",
+        "property",
+    ),
+    (
+        "ventilation.device.configure",
+        "Havalandırma cihazı əlaqə / BMS URL konfiqurasiyası",
+        "property",
+    ),
     ("ticket.view", "Ticket baxış", "tickets"),
     ("ticket.create", "Ticket yaratma", "tickets"),
     ("ticket.edit", "Ticket redaktə", "tickets"),
@@ -86,6 +96,8 @@ _MANAGEMENT_EXCLUDE = {
     "reception.override_id",
     "space.edit",
     "property.asset.edit",
+    "ventilation.plan.edit",  # narrow plan-marker edit; not on Management RO hub
+    "ventilation.device.configure",  # mapping + BMS URL; not on Management RO hub
     "user.admin",
     "supply.head",  # designated Head of Supply only via UserPermission
 }

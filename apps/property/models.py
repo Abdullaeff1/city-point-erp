@@ -596,3 +596,133 @@ class SpaceDrawingAccessRequest(models.Model):
             return False
         return timezone.now() < self.expires_at
 
+
+class VentilationFloorPlan(models.Model):
+    """Interactive HVAC / fancoil plan for one building floor."""
+
+    floor = models.OneToOneField(
+        Floor,
+        on_delete=models.CASCADE,
+        related_name="ventilation_plan",
+        verbose_name=_("Mərtəbə"),
+    )
+    title = models.CharField(max_length=160, blank=True, verbose_name=_("Başlıq"))
+    base_image = models.FileField(
+        upload_to="ventilation/plans/%Y/%m/",
+        storage=private_plan_storage,
+        max_length=500,
+        verbose_name=_("Təmiz plan şəkli"),
+    )
+    width = models.PositiveIntegerField(default=1760)
+    height = models.PositiveIntegerField(default=1036)
+    source_key = models.CharField(
+        max_length=64,
+        blank=True,
+        db_index=True,
+        help_text=_("Təkrarlanan import üçün sabit açar (məs. floor2-v1)"),
+    )
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("Havalandırma planı")
+        verbose_name_plural = _("Havalandırma planları")
+
+    def __str__(self):
+        return self.title or f"Ventilation · {self.floor}"
+
+
+class VentilationDevice(models.Model):
+    """Fancoil (or similar) marker on a ventilation floor plan."""
+
+    class Section(models.TextChoices):
+        LEFT = "left", _("Sol")
+        CENTRE = "centre", _("Mərkəz")
+        RIGHT = "right", _("Sağ")
+
+    class ServiceKind(models.TextChoices):
+        UNMAPPED = "unmapped", _("Əlaqələndirilməyib")
+        TENANT = "tenant", _("Sahə / icarəçi")
+        SHARED = "shared", _("Ortaq zona")
+
+    floor_plan = models.ForeignKey(
+        VentilationFloorPlan,
+        on_delete=models.CASCADE,
+        related_name="devices",
+        verbose_name=_("Plan"),
+    )
+    import_key = models.CharField(
+        max_length=64,
+        unique=True,
+        help_text=_("Sabit import kimliyi; təkrar import dublikat yaratmır"),
+    )
+    display_label = models.CharField(
+        max_length=32,
+        verbose_name=_("Ekran nömrəsi"),
+        help_text=_("Planda görünən düymə mətni (məs. 66)"),
+    )
+    equipment_code = models.CharField(
+        max_length=64,
+        verbose_name=_("Avadanlıq kodu"),
+        help_text=_("Orijinal etiket (məs. AS 66)"),
+    )
+    section = models.CharField(
+        max_length=16,
+        choices=Section.choices,
+        blank=True,
+    )
+    x = models.FloatField(verbose_name=_("X (plan px)"))
+    y = models.FloatField(verbose_name=_("Y (plan px)"))
+    placement_edited = models.BooleanField(
+        default=False,
+        help_text=_("Operator yerləşdirməni dəyişibsə import üzərinə yazmır"),
+    )
+    service_kind = models.CharField(
+        max_length=16,
+        choices=ServiceKind.choices,
+        default=ServiceKind.UNMAPPED,
+        db_index=True,
+        verbose_name=_("Xidmət növü"),
+        help_text=_(
+            "tenant = təsdiqlənmiş sahə; shared = ortaq zona; unmapped = hələ təyin edilməyib"
+        ),
+    )
+    space = models.ForeignKey(
+        Space,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="ventilation_devices",
+        verbose_name=_("Xidmət etdiyi sahə"),
+        help_text=_("Yalnız təsdiqlənmiş əlaqə; koordinatdan çıxarılmır"),
+    )
+    bms_control_url = models.URLField(
+        max_length=500,
+        blank=True,
+        verbose_name=_("Webservis idarəetmə URL"),
+        help_text=_("Provayderin verdiyi dəqiq HTTPS ünvan; format təxmin edilmir"),
+    )
+    is_active = models.BooleanField(default=True)
+    notes = models.CharField(max_length=255, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["section", "display_label"]
+        verbose_name = _("Havalandırma cihazı")
+        verbose_name_plural = _("Havalandırma cihazları")
+        indexes = [
+            models.Index(
+                fields=["floor_plan", "display_label"],
+                name="property_ve_floor_p_d2c2bc_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.equipment_code} ({self.display_label})"
+
+    @property
+    def floor(self):
+        return self.floor_plan.floor
+

@@ -126,9 +126,12 @@
       {% if nav_work_orders %}<a class="{% nav_active 'work_orders' 'work_order_detail' 'work_order_create' 'maintenance_plans' 'maintenance_plan_create' 'maintenance_plan_edit' %}" href="{% url 'erp:work_orders' %}"><i data-lucide="wrench" width="18" height="18"></i><span class="cp-nav-text">{% translate "İş sifarişləri" %}</span></a>{% endif %}
       {% endif %}
 
-      {% if nav_property or nav_residents or nav_resident_directory or nav_leases or nav_building_assets %}
+      {% if nav_property or nav_residents or nav_resident_directory or nav_leases or nav_building_assets or nav_ventilation %}
       <div class="cp-nav-label">{% translate "ƏMLAK" %}</div>
       {% if nav_property %}<a class="{% nav_active 'spaces' 'space_detail' %}" href="{% url 'erp:spaces' %}"><i data-lucide="building-2" width="18" height="18"></i><span class="cp-nav-text">{% translate "Sahələr" %}</span></a>{% endif %}
+      {% if nav_ventilation %}
+      <a class="{% nav_active 'ventilation_floors' 'ventilation_floor' 'ventilation_device' 'ventilation_device_launch' 'ventilation_plan_image' 'ventilation_placement_save' %}" href="{% url 'erp:ventilation_floors' %}"><i data-lucide="wind" width="18" height="18"></i><span class="cp-nav-text">{% translate "Havalandırma" %}</span></a>
+      {% endif %}
       {% if nav_building_assets %}
       <a class="{% nav_active 'building_equipment' 'building_assets' %}" href="{% url 'erp:building_equipment' %}"><i data-lucide="cpu" width="18" height="18"></i><span class="cp-nav-text">{% translate "Avadanlıqlar" %}</span></a>
       <a class="{% nav_active 'building_inventory' %}" href="{% url 'erp:building_inventory' %}"><i data-lucide="boxes" width="18" height="18"></i><span class="cp-nav-text">{% translate "İnventarlar" %}</span></a>

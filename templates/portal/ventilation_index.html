@@ -1,0 +1,35 @@
+{% extends "portal/base.html" %}
+{% load i18n %}
+{% block heading %}{% translate "Havalandırma" %}{% endblock %}
+{% block content %}
+<section class="cp-panel">
+  {% if need_company_choice %}
+  <p>{% translate "Hansı şirkətin havalandırma planını açmaq istəyirsiniz?" %}</p>
+  <ul class="cp-list">
+    {% for c in companies %}
+    <li>
+      <a href="{% url 'portal:ventilation' %}?company={{ c.id }}">{{ c.name }}</a>
+    </li>
+    {% empty %}
+    <li class="cp-muted">{% translate "Səlahiyyətli şirkət tapılmadı." %}</li>
+    {% endfor %}
+  </ul>
+  <p class="cp-muted">{% translate "«Hamısı» rejimində əvvəlcə bir şirkət seçilməlidir." %}</p>
+  {% else %}
+  <p>{% blocktranslate with name=company.name %}Şirkət: {{ name }}{% endblocktranslate %}</p>
+  {% if floors %}
+  <ul class="cp-list">
+    {% for f in floors %}
+    <li>
+      <a href="{% url 'portal:ventilation_floor' company_id=company.id floor_id=f.id %}">
+        {{ f.name }} ({{ f.code }})
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="cp-muted">{% translate "Bu şirkət üçün mərtəbə / sahə tapılmadı." %}</p>
+  {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

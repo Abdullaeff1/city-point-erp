@@ -23,6 +23,7 @@ NAV_PERMISSION_MAP: dict[str, tuple[str, ...]] = {
     "nav_work_orders": ("work_order.view",),
     "nav_property": ("space.view",),
     "nav_building_assets": ("property.asset.view", "space.view"),
+    "nav_ventilation": ("property.asset.view", "space.view"),
     "nav_residents": ("resident.view",),
     "nav_resident_directory": ("resident.directory.view", "resident.view"),
     "nav_leases": ("lease.view",),

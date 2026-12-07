@@ -1,0 +1,116 @@
+{% extends "erp/base.html" %}
+{% load i18n static %}
+{% block heading %}{{ page_title }}{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/cp-ventilation-plan.css' %}">
+{% endblock %}
+{% block content %}
+{% if not plan %}
+<section class="cp-panel">
+  <p>{% translate "Plan əlavə edilməyib" %}</p>
+  <a class="btn" href="{{ floors_list_url }}">{% translate "Mərtəbələrə qayıt" %}</a>
+</section>
+{% else %}
+<section class="cp-vent-toolbar">
+  <div class="cp-vent-toolbar__meta">
+    <a href="{{ floors_list_url }}">{% translate "Havalandırma" %}</a>
+    <span aria-hidden="true">·</span>
+    <span>{{ floor.name }}</span>
+    {% if selected_company %}
+    <span aria-hidden="true">·</span>
+    <span>{{ selected_company.name }}</span>
+    {% endif %}
+    {% if edit_mode %}<span class="cp-vent-badge">{% translate "Redaktə" %}</span>{% endif %}
+  </div>
+  <div class="cp-vent-toolbar__actions">
+    <button type="button" class="btn btn-sm" id="vent-fit">{% translate "Plana sığdır" %}</button>
+    <button type="button" class="btn btn-sm" id="vent-zoom-in" title="{% translate 'Yaxınlaşdır' %}">+</button>
+    <button type="button" class="btn btn-sm" id="vent-zoom-out" title="{% translate 'Uzaqlaşdır' %}">−</button>
+    {% if can_edit_plan %}
+      {% if edit_mode %}
+      <button type="button" class="btn btn-sm" id="vent-save">{% translate "Yadda saxla" %}</button>
+      <a class="btn btn-sm" href="{% url 'erp:ventilation_floor' floor_id=floor.pk %}">{% translate "Ləğv et" %}</a>
+      {% else %}
+      <a class="btn btn-sm" href="?edit=1">{% translate "Planı redaktə et" %}</a>
+      {% endif %}
+    {% endif %}
+  </div>
+</section>
+
+<div class="cp-vent-layout">
+  {% if not edit_mode %}
+  <aside class="cp-vent-companies" aria-label="{% translate 'Mərtəbədəki şirkətlər' %}">
+    <h2 class="cp-vent-companies__title">{% translate "Mərtəbədəki şirkətlər" %}</h2>
+    <label class="cp-vent-companies__mobile">
+      <span class="cp-muted">{% translate "Şirkət" %}</span>
+      <select id="vent-company-select" class="cp-select">
+        <option value="all" {% if not selected_company_id %}selected{% endif %}>
+          {% translate "Bütün mərtəbə" %} ({{ filter_all_count }})
+        </option>
+        {% for c in company_rows %}
+        <option value="{{ c.id }}" {% if selected_company_id == c.id %}selected{% endif %}>
+          {{ c.name }} ({{ c.device_count }})
+        </option>
+        {% endfor %}
+      </select>
+    </label>
+    <ul class="cp-vent-companies__list">
+      <li>
+        <a class="cp-vent-companies__item{% if not selected_company_id %} is-active{% endif %}"
+           href="?company=all"
+           data-company="all">
+          <span>{% translate "Bütün mərtəbə" %}</span>
+          <span class="cp-vent-companies__count">{{ filter_all_count }}</span>
+        </a>
+      </li>
+      {% for c in company_rows %}
+      <li>
+        <a class="cp-vent-companies__item{% if selected_company_id == c.id %} is-active{% endif %}"
+           href="?company={{ c.id }}"
+           data-company="{{ c.id }}">
+          <span>{{ c.name }}</span>
+          <span class="cp-vent-companies__count">{{ c.device_count }}</span>
+        </a>
+      </li>
+      {% empty %}
+      <li class="cp-muted" style="padding:.5rem .65rem">{% translate "Bu mərtəbədə aktiv icarəçi yoxdur." %}</li>
+      {% endfor %}
+    </ul>
+    {% if mapping_audit %}
+    <p class="cp-vent-companies__audit cp-muted">
+      {% blocktranslate with v=mapping_audit.verified_tenant u=mapping_audit.unmapped s=mapping_audit.shared %}Təsdiqli əlaqə: {{ v }} · Əlaqəsiz: {{ u }} · Ortaq: {{ s }}{% endblocktranslate %}
+    </p>
+    {% endif %}
+  </aside>
+  {% endif %}
+
+  <div class="cp-vent-main">
+    {% if empty_company_filter %}
+    <div class="cp-vent-empty" role="status">
+      <p>{% blocktranslate with name=selected_company.name %}«{{ name }}» üçün bu mərtəbədə təsdiqlənmiş fankoil əlaqəsi yoxdur.{% endblocktranslate %}</p>
+      <p class="cp-muted">{% translate "Bütün 72 cihaz göstərilmir — yalnız təsdiqlənmiş əlaqələr." %}</p>
+      <a class="btn btn-sm" href="?company=all">{% translate "Bütün mərtəbəyə qayıt" %}</a>
+    </div>
+    {% endif %}
+
+    {{ devices_json|json_script:"vent-devices-data" }}
+    <div
+      id="vent-stage-wrap"
+      class="cp-vent-stage{% if edit_mode %} is-editing{% endif %}"
+      data-width="{{ plan_width }}"
+      data-height="{{ plan_height }}"
+      data-edit="{{ edit_mode|yesno:'1,0' }}"
+      data-save-url="{{ placement_save_url }}"
+      data-csrf="{{ csrf_token }}"
+      data-company="{% if selected_company_id %}{{ selected_company_id }}{% else %}all{% endif %}"
+    >
+      <div id="vent-stage">
+        <img id="vent-base" class="cp-vent-base" alt="{% translate 'Mərtəbə planı' %}" src="{{ base_image_url }}" draggable="false" width="{{ plan_width }}" height="{{ plan_height }}">
+      </div>
+      <div class="cp-vent-hint">{% translate "Sürükləyərək gəzin · diyircəklə zoom · nömrəyə klik" %}</div>
+    </div>
+  </div>
+</div>
+<script src="{% static 'js/cp-ventilation-plan.js' %}"></script>
+{% endif %}
+{% endblock %}

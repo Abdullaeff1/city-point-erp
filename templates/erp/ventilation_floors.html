@@ -1,0 +1,44 @@
+{% extends "erp/base.html" %}
+{% load i18n %}
+{% block heading %}{% translate "Havalandırma" %}{% endblock %}
+{% block content %}
+<section class="cp-panel">
+  <p class="cp-muted" style="margin-top:0">{% translate "Mərtəbə planını seçin. Planı olmayan mərtəbələr ayrıca qeyd olunur." %}</p>
+  <div class="table-wrap">
+    <table class="cp-table">
+      <thead>
+        <tr>
+          <th>{% translate "Mərtəbə" %}</th>
+          <th>{% translate "Kod" %}</th>
+          <th>{% translate "Plan" %}</th>
+          <th>{% translate "Cihaz" %}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in floor_rows %}
+        <tr>
+          <td>{{ row.floor.name }}</td>
+          <td><code>{{ row.floor.code }}</code></td>
+          <td>
+            {% if row.has_plan %}
+              {% translate "Mövcuddur" %}
+            {% else %}
+              <span class="cp-muted">{% translate "Plan əlavə edilməyib" %}</span>
+            {% endif %}
+          </td>
+          <td>{% if row.has_plan %}{{ row.device_count }}{% else %}—{% endif %}</td>
+          <td>
+            {% if row.has_plan %}
+            <a class="btn btn-sm" href="{% url 'erp:ventilation_floor' floor_id=row.floor.pk %}">{% translate "Planı aç" %}</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5">{% translate "Mərtəbə tapılmadı." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

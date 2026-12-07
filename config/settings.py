@@ -183,6 +183,17 @@ SECURITY_DWG_CONVERTER = os.environ.get("SECURITY_DWG_CONVERTER", "").strip()
 # Before this Baku wall-clock time, a new patrol sheet defaults to yesterday's night.
 FLOOR_PATROL_NIGHT_CUTOFF = os.environ.get("FLOOR_PATROL_NIGHT_CUTOFF", "08:00")
 
+# Ventilation / Webservis BMS launch — comma-separated HTTPS host allowlist.
+VENTILATION_BMS_ALLOWED_HOSTS = [
+    h.strip().lower()
+    for h in os.environ.get("VENTILATION_BMS_ALLOWED_HOSTS", "").split(",")
+    if h.strip()
+]
+# Resident external BMS launch stays off until Webservis confirms resident auth model.
+VENTILATION_RESIDENT_BMS_LAUNCH_ENABLED = (
+    os.environ.get("VENTILATION_RESIDENT_BMS_LAUNCH_ENABLED", "0") == "1"
+)
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "accounts.User"
 
