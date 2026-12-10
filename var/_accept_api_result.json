@@ -1,0 +1,55 @@
+{
+  "replay": [
+    200,
+    {
+      "lead_id": 1,
+      "created": false
+    }
+  ],
+  "concurrent": {
+    "ids": [
+      "lead_5b1b03de-3130-4b96-b8c9-6c8d6d112cfb",
+      "5b1b03de-3130-4b96-b8c9-6c8d6d112cfb"
+    ],
+    "outcomes": [
+      [
+        200,
+        {
+          "lead_id": 2,
+          "created": false
+        }
+      ],
+      [
+        201,
+        {
+          "lead_id": 2,
+          "created": true
+        }
+      ]
+    ]
+  },
+  "no_auth": [
+    401,
+    {
+      "error": "unauthorized"
+    }
+  ],
+  "bad_auth": [
+    401,
+    {
+      "error": "unauthorized"
+    }
+  ],
+  "bad_id": [
+    422,
+    {
+      "error": "invalid_payload"
+    }
+  ],
+  "mismatch_idem": [
+    422,
+    {
+      "error": "invalid_payload"
+    }
+  ]
+}
