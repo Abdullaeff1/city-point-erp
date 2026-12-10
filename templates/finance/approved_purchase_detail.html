@@ -1,0 +1,129 @@
+{% extends "finance/base.html" %}
+{% load i18n %}
+{% block heading %}{{ purchase.code }} · {% translate "Təsdiqlənmiş alış" %}{% endblock %}
+{% block back_trail %} · <a href="{% url 'finance:approved_purchases' %}">{% translate "Təsdiqlənmiş alışlar" %}</a>{% endblock %}
+{% block content %}
+<div class="cp-card p-card mb-3">
+  <div class="cp-section">{{ purchase.title }}</div>
+  <p class="mt-2">{{ purchase.purpose }}</p>
+  <p class="cp-meta mt-2">
+    {% translate "Təsdiq edən" %}: {{ purchase.approvers|join:", " }} ·
+    {% translate "Tarix" %}: {{ purchase.approved_at|date:"d.m.Y H:i" }} ·
+    {% translate "Valyuta" %}: {{ purchase.currency }} ·
+    {% translate "Vəziyyət" %}: <strong>{{ purchase.status_label }}</strong>
+  </p>
+</div>
+
+<div class="grid-3 mb-3">
+  <div class="cp-card p-card">
+    <div class="cp-meta">{% translate "Rəhbərliyin təsdiqlədiyi məbləğ" %}</div>
+    <div class="cp-metric mt-2">{{ purchase.approved_total }} {{ purchase.currency }}</div>
+    <div class="cp-meta mt-2">{% translate "Hələ öhdəlik deyil" %}</div>
+  </div>
+  <div class="cp-card p-card">
+    <div class="cp-meta">{% translate "Tanınmış, ödənilməmiş öhdəlik" %}</div>
+    <div class="cp-metric mt-2">{{ purchase.open_payable_total }} {{ purchase.currency }}</div>
+    <div class="cp-meta mt-2">{% translate "Tanınmış" %}: {{ purchase.recognized_total }} · {% translate "Ödənilib" %}: {{ purchase.paid_total }}</div>
+  </div>
+  <div class="cp-card p-card">
+    <div class="cp-meta">{% translate "Ödəniş üçün qalan icazə" %}</div>
+    <div class="cp-metric mt-2">{{ purchase.authority_available_total }} {{ purchase.currency }}</div>
+    <div class="cp-meta mt-2">{% translate "Cəm; hər təchizatçının icazəsi yalnız öz fakturasına çatır" %}</div>
+  </div>
+</div>
+
+{% for alloc in purchase.allocations %}
+<div class="cp-card p-card mb-3">
+  <div class="flex gap-2" style="justify-content:space-between;flex-wrap:wrap;align-items:baseline;">
+    <div class="cp-section">{{ alloc.supplier_name }}</div>
+    <span class="cp-meta">{{ alloc.state_label }}</span>
+  </div>
+  <div class="grid-4 mt-3">
+    <div><div class="cp-meta">{% translate "Təsdiqlənib" %}</div><strong>{{ alloc.authorized }} {{ purchase.currency }}</strong></div>
+    <div><div class="cp-meta">{% translate "Tanınmış öhdəlik" %}</div><strong>{{ alloc.recognized }} {{ purchase.currency }}</strong></div>
+    <div><div class="cp-meta">{% translate "Ödənilib" %}</div><strong>{{ alloc.paid }} {{ purchase.currency }}</strong></div>
+    <div><div class="cp-meta">{% translate "Açıq öhdəlik" %}</div><strong>{{ alloc.open_payable }} {{ purchase.currency }}</strong></div>
+  </div>
+  <p class="cp-meta mt-2">
+    {% if alloc.grants_payment_authority %}
+      {% translate "Ödəniş üçün qalan icazə" %}: {{ alloc.authority_available }} {{ purchase.currency }}
+    {% else %}
+      {% translate "Ödəniş icazəsi: yox (köhnə qaydada ayrıca təsdiq tələb olunur)" %}
+    {% endif %}
+    · {% translate "Sifariş" %}: {{ alloc.ordered_qty|floatformat:"-3" }} · {% translate "Qəbul" %}: {{ alloc.received_qty|floatformat:"-3" }}
+    · {% translate "Qəbul gözləyən" %}: {{ alloc.outstanding_qty|floatformat:"-3" }}
+  </p>
+
+  <div class="cp-section mt-3">{% translate "Sifarişlər və mal qəbulu" %}</div>
+  {% for po in alloc.pos %}
+  <table class="cp-table mt-2">
+    <thead>
+      <tr>
+        <th>{{ po.code }} · {{ po.status_label }}</th>
+        <th>{% translate "Sifariş" %}</th>
+        <th>{% translate "Qəbul" %}</th>
+        <th>{% translate "Fakturalanıb" %}</th>
+        <th>{% translate "Qəbul gözləyən" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ln in po.lines %}
+      <tr>
+        <td>{{ ln.description }}</td>
+        <td>{{ ln.ordered|floatformat:"-3" }}</td>
+        <td>{{ ln.received|floatformat:"-3" }}</td>
+        <td>{{ ln.invoiced|floatformat:"-3" }}</td>
+        <td>{{ ln.outstanding|floatformat:"-3" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% empty %}
+  <p class="cp-meta mt-2">{% translate "Sifariş hələ verilməyib." %}</p>
+  {% endfor %}
+
+  <div class="cp-section mt-3">{% translate "Fakturalar" %}</div>
+  <table class="cp-table mt-2">
+    <thead>
+      <tr><th>{% translate "Kod" %}</th><th>{% translate "Faktura №" %}</th><th>{% translate "Status" %}</th><th>{% translate "Miqdar" %}</th><th>{% translate "Məbləğ" %}</th><th>{% translate "Ödənilib" %}</th></tr>
+    </thead>
+    <tbody>
+      {% for inv in alloc.invoices %}
+      <tr>
+        <td><a href="{{ inv.url }}">{{ inv.code }}</a></td>
+        <td>{{ inv.number }}</td>
+        <td>{{ inv.status_label }}{% if inv.hold_reason %}<div class="cp-meta">{{ inv.hold_reason }}</div>{% endif %}</td>
+        <td>{% if inv.status == "void" %}—{% else %}{{ inv.qty|floatformat:"-3" }}{% endif %}</td>
+        <td>{% if inv.status == "void" %}—{% else %}{{ inv.amount }}{% endif %}</td>
+        <td>{{ inv.paid }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" class="cp-meta">{% translate "Faktura yoxdur." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="cp-section mt-3">{% translate "Ödənişlər" %}</div>
+  <table class="cp-table mt-2">
+    <thead><tr><th>{% translate "Tarix" %}</th><th>{% translate "Faktura" %}</th><th>{% translate "Məbləğ" %}</th><th>{% translate "Bank referansı" %}</th></tr></thead>
+    <tbody>
+      {% for pay in alloc.payments %}
+      <tr><td>{{ pay.paid_at|date:"d.m.Y" }}</td><td>{{ pay.invoice_code }}</td><td>{{ pay.amount }}</td><td>{{ pay.reference|default:"—" }}</td></tr>
+      {% empty %}
+      <tr><td colspan="4" class="cp-meta">{% translate "Ödəniş yoxdur." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="cp-section mt-3">{% translate "Növbəti addım" %}</div>
+  {% for act in alloc.actions %}
+  <div class="mt-2">
+    {% if act.url %}<a class="cp-btn" href="{{ act.url }}">{{ act.label }}</a>{% else %}<strong>{{ act.label }}</strong>{% endif %}
+    <span class="cp-meta">· {{ act.context }} · {% translate "Məsul" %}: {{ act.owner_label }}</span>
+  </div>
+  {% empty %}
+  <p class="cp-meta mt-2">{% if alloc.released %}{% translate "Bu hissə üzrə təsdiq istifadə olunmadan buraxılıb." %}{% else %}{% translate "Bu təchizatçı üzrə açıq iş yoxdur." %}{% endif %}</p>
+  {% endfor %}
+</div>
+{% endfor %}
+{% endblock %}

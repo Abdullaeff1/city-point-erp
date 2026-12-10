@@ -2,19 +2,27 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views import View
 from django.views.generic import TemplateView
 
 from apps.accounts.mixins import FinancePortalMixin
-from apps.accounting.models import Account, AccountingPeriod, JournalEntry
+from apps.accounting.models import (
+    Account,
+    AccountLifecycle,
+    AccountingPeriod,
+    JournalEntry,
+)
 from apps.accounting.services import (
     AccountingService,
     ensure_period,
@@ -67,6 +75,20 @@ from apps.finance.ap_services import (
     supplier_invoice_gross,
     supplier_payment_queue_invoice_ids,
 )
+from apps.finance.approved_purchases import (
+    FOCUS_INVOICE,
+    FOCUS_RECEIPT,
+    STATUS_ALL,
+    STATUS_DONE,
+    STATUS_OPEN,
+    build_purchases,
+    filter_purchases,
+    get_purchase,
+    normalize_focus,
+    normalize_status,
+    purchases_for_invoice,
+    queue_counts,
+)
 from apps.finance.dashboard import build_dashboard
 from apps.parties.models import Party, PartyStatus
 from apps.procurement.models import POLine
@@ -83,6 +105,23 @@ from apps.finance.access import (
     can_mutate_finance,
     can_reopen_period,
 )
+from apps.finance.creditors import (
+    build_creditor_detail,
+    build_creditor_register,
+    confirm_official,
+    parse_optional_decimal4,
+    parse_period,
+    source_vs_ap_discrepancy,
+)
+from apps.finance.debtors import build_debtors_register
+from apps.finance.subaccounts import (
+    ALLOWED_PARENTS,
+    EXAMPLE_SUBACCOUNTS,
+    SubaccountService,
+    account_code_as_of,
+    ensure_ar_parent_accounts,
+)
+from apps.billing.models import SupplierContract
 from apps.finance.reports import (
     aging_xlsx_response,
     invoices_xlsx_response,
@@ -95,13 +134,40 @@ from apps.workflows.services import ApprovalService
 WF_PAYMENT = "finance.payment"
 
 
+def _qaima_fields_from_post(post) -> dict:
+    """Parse e-qaimə source fields; blank decimal → None (missing), not zero."""
+    fields = {
+        "qaima_series": (post.get("qaima_series") or "").strip(),
+        "qaima_number": (post.get("qaima_number") or "").strip(),
+        "qaima_akt_type": (post.get("qaima_akt_type") or "").strip(),
+        "source_status": (post.get("source_status") or "").strip(),
+        "main_note": (post.get("main_note") or "").strip(),
+        "extra_note": (post.get("extra_note") or "").strip(),
+        "advance_series": (post.get("advance_series") or "").strip(),
+        "advance_number": (post.get("advance_number") or "").strip(),
+        "work_label": (post.get("work_label") or "").strip(),
+        "work_category": (post.get("work_category") or "").strip(),
+    }
+    for key in ("source_net", "source_vat", "source_gross"):
+        raw = post.get(key)
+        # Only set when key present in POST (create always sends; update may)
+        if key in post:
+            fields[key] = parse_optional_decimal4(raw)
+    return fields
+
+
 class HomeView(FinancePortalMixin, TemplateView):
     template_name = "finance/home.html"
 
     def get_context_data(self, **kwargs):
+        from apps.comms.links import user_notifications
+
         ctx = super().get_context_data(**kwargs)
         dash = build_dashboard()
         ctx.update(dash)
+        ctx["recent_notifications"] = user_notifications(
+            self.request.user, namespace="finance", limit=5
+        )
         ctx.update(
             {
                 "in_invoice_window": in_invoice_window(),
@@ -117,10 +183,25 @@ class ChargesView(FinancePortalMixin, TemplateView):
     template_name = "finance/charges.html"
 
     def get_context_data(self, **kwargs):
+        from apps.maintenance.billing import pending_cost_decision_queryset
+
         ctx = super().get_context_data(**kwargs)
-        ctx["charges"] = Charge.objects.select_related(
-            "party", "lease", "space", "invoice"
-        )[:200]
+        focus = (self.request.GET.get("focus") or "").strip()
+        ctx["focus"] = focus
+        ctx["pending_wo_decisions"] = list(pending_cost_decision_queryset()[:50])
+        ctx["wo_unbilled_charges"] = list(
+            Charge.objects.filter(source=ChargeSource.WORK_ORDER, invoice__isnull=True)
+            .select_related("party", "work_order", "space")
+            .order_by("-created_at")[:50]
+        )
+        charges_qs = Charge.objects.select_related(
+            "party", "lease", "space", "invoice", "work_order"
+        )
+        if focus == "wo_unbilled":
+            charges_qs = charges_qs.filter(
+                source=ChargeSource.WORK_ORDER, invoice__isnull=True
+            )
+        ctx["charges"] = charges_qs[:200]
         parties = {}
         for c in Charge.objects.filter(invoice__isnull=True).select_related("party"):
             parties.setdefault(
@@ -552,26 +633,113 @@ class AgingExportView(FinancePortalMixin, View):
 
 
 class AccountsView(FinancePortalMixin, TemplateView):
+    """Vahid Hesablar — CoA hierarchy + 214/217 subhesab idarəetməsi."""
+
     template_name = "finance/accounts.html"
 
     def get_context_data(self, **kwargs):
+        from apps.finance.coa_tree import build_account_tree
+        from apps.finance.subaccounts import ALLOWED_PARENTS, EXAMPLE_SUBACCOUNTS
+
         seed_minimal_coa()
         ctx = super().get_context_data(**kwargs)
-        ctx["accounts"] = Account.objects.filter(is_active=True)
+        parents = list(Account.objects.filter(code__in=ALLOWED_PARENTS.keys()).order_by("code"))
+        ctx["rows"] = build_account_tree(include_inactive=True)
+        ctx["parents"] = parents
+        ctx["parents_missing"] = [
+            code for code in ALLOWED_PARENTS if not any(p.code == code for p in parents)
+        ]
+        ctx["examples"] = EXAMPLE_SUBACCOUNTS
+        ctx["allowed_parents"] = ALLOWED_PARENTS
         ctx["can_mutate"] = can_mutate_finance(self.request.user)
+        ctx["AccountLifecycle"] = AccountLifecycle
+        ctx["preselect_parent"] = (self.request.GET.get("parent") or "").strip()
         return ctx
 
     def post(self, request, *args, **kwargs):
+        from apps.finance.subaccounts import (
+            SubaccountService,
+            ensure_ar_parent_accounts,
+        )
+
         if not can_mutate_finance(request.user):
             messages.error(request, _("İcazə yoxdur."))
             return redirect("finance:accounts")
-        upload = request.FILES.get("coa_file")
-        if not upload:
-            messages.error(request, _("Fayl seçin (xlsx)."))
-            return redirect("finance:accounts")
+        action = (request.POST.get("action") or "").strip()
         try:
-            stats = import_coa_from_xlsx(upload.read())
-            messages.success(request, _("CoA import: %(stats)s") % {"stats": stats})
+            if action == "import_coa":
+                upload = request.FILES.get("coa_file")
+                if not upload:
+                    messages.error(request, _("Fayl seçin (xlsx)."))
+                    return redirect("finance:accounts")
+                stats = import_coa_from_xlsx(upload.read())
+                messages.success(request, _("CoA import: %(stats)s") % {"stats": stats})
+            elif action == "ensure_parents":
+                result = ensure_ar_parent_accounts(actor=request.user)
+                if result["created"]:
+                    messages.success(
+                        request,
+                        _("Valideyn hesablar yaradıldı: %(c)s")
+                        % {"c": ", ".join(result["created"])},
+                    )
+                else:
+                    messages.info(request, _("Valideyn hesablar artıq mövcuddur."))
+                for conflict in result.get("conflicts") or []:
+                    messages.warning(
+                        request,
+                        _(
+                            "Konflikt: %(code)s mövcud ad «%(actual)s» "
+                            "(gözlənilən «%(expected)s») — toxunulmayıb."
+                        )
+                        % {
+                            "code": conflict["code"],
+                            "actual": conflict["actual_name"],
+                            "expected": conflict["expected_name"],
+                        },
+                    )
+            elif action == "create_draft":
+                SubaccountService.create_draft(
+                    parent_code=request.POST.get("parent_code") or "",
+                    code=request.POST.get("code") or "",
+                    name=request.POST.get("name") or "",
+                    actor=request.user,
+                )
+                messages.success(request, _("Draft subhesab yaradıldı."))
+            elif action == "activate":
+                acct = get_object_or_404(Account, pk=request.POST.get("account_id"))
+                SubaccountService.activate(acct, actor=request.user)
+                messages.success(
+                    request, _("Subhesab aktivləşdirildi: %(c)s") % {"c": acct.code}
+                )
+            elif action == "request_renumber":
+                acct = get_object_or_404(Account, pk=request.POST.get("account_id"))
+                SubaccountService.request_renumber(
+                    acct,
+                    proposed_code=request.POST.get("proposed_code") or "",
+                    proposed_name=request.POST.get("proposed_name") or "",
+                    actor=request.user,
+                )
+                messages.success(
+                    request,
+                    _("Kod dəyişikliyi Management təsdiqinə göndərildi."),
+                )
+            else:
+                # Legacy CoA form without action field
+                upload = request.FILES.get("coa_file")
+                if upload:
+                    stats = import_coa_from_xlsx(upload.read())
+                    messages.success(
+                        request, _("CoA import: %(stats)s") % {"stats": stats}
+                    )
+                else:
+                    messages.error(request, _("Naməlum əməliyyat."))
+        except DomainError as exc:
+            messages.error(request, str(exc))
+        except ValidationError as exc:
+            messages.error(
+                request,
+                "; ".join(exc.messages) if hasattr(exc, "messages") else str(exc),
+            )
         except Exception as exc:  # noqa: BLE001
             messages.error(request, str(exc))
         return redirect("finance:accounts")
@@ -671,8 +839,18 @@ class JournalDetailView(FinancePortalMixin, TemplateView):
                 source_supplier_invoice = sp.supplier_invoice
             except (SupplierPayment.DoesNotExist, ValueError, TypeError):
                 source_supplier_invoice = None
-        total_d = sum((ln.debit or Decimal("0") for ln in entry.lines.all()), Decimal("0"))
-        total_c = sum((ln.credit or Decimal("0") for ln in entry.lines.all()), Decimal("0"))
+        lines = list(entry.lines.all())
+        total_d = sum((ln.debit or Decimal("0") for ln in lines), Decimal("0"))
+        total_c = sum((ln.credit or Decimal("0") for ln in lines), Decimal("0"))
+        # Historical JE view: code as of entry date (survives renumber)
+        line_rows = [
+            {
+                "line": ln,
+                "display_code": account_code_as_of(ln.account, entry.entry_date),
+                "account_name": ln.account.name,
+            }
+            for ln in lines
+        ]
         ctx.update(
             {
                 "entry": entry,
@@ -680,6 +858,7 @@ class JournalDetailView(FinancePortalMixin, TemplateView):
                 "source_invoice": source_invoice,
                 "source_payment": source_payment,
                 "source_supplier_invoice": source_supplier_invoice,
+                "line_rows": line_rows,
                 "total_debit": total_d,
                 "total_credit": total_c,
                 "can_mutate": can_mutate_finance(self.request.user),
@@ -921,12 +1100,26 @@ class PayableCreateView(FinancePortalMixin, TemplateView):
             .distinct()
             .order_by("legal_name")[:500]
         )
-        ctx["po_lines"] = (
-            POLine.objects.select_related("po", "po__supplier_party")
-            .filter(received_qty__gt=0)
-            .order_by("-po_id", "id")[:300]
+        po_lines = POLine.objects.select_related("po", "po__supplier_party").filter(
+            received_qty__gt=0
         )
+        # Context from "Təsdiqlənmiş alışlar": keep the exact supplier + PO.
+        supplier_raw = (self.request.GET.get("supplier_party") or "").strip()
+        po_code = (self.request.GET.get("po") or "").strip()
+        preselect_supplier = int(supplier_raw) if supplier_raw.isdigit() else None
+        if preselect_supplier:
+            po_lines = po_lines.filter(po__supplier_party_id=preselect_supplier)
+        if po_code:
+            po_lines = po_lines.filter(po__code=po_code)
+        ctx["po_lines"] = po_lines.order_by("-po_id", "id")[:300]
+        ctx["preselect_supplier"] = preselect_supplier
+        ctx["preselect_po"] = po_code
+        from_code = (self.request.GET.get("from") or "").strip()
+        ctx["from_purchase"] = from_code if re.fullmatch(r"[A-Za-z0-9_-]{1,40}", from_code) else ""
         ctx["can_mutate"] = can_mutate_finance(self.request.user)
+        ctx["contracts"] = SupplierContract.objects.order_by("supplier_party__legal_name", "code")[
+            :500
+        ]
         return ctx
 
     def post(self, request, *args, **kwargs):
@@ -960,14 +1153,26 @@ class PayableCreateView(FinancePortalMixin, TemplateView):
             inv_date = timezone.localdate()
             if raw_date:
                 inv_date = date.fromisoformat(raw_date)
+            qaima_fields = _qaima_fields_from_post(request.POST)
+            notes = (request.POST.get("notes") or "").strip() or qaima_fields.get(
+                "main_note"
+            ) or ""
+            contract = None
+            cid = (request.POST.get("contract_id") or "").strip()
+            if cid.isdigit():
+                contract = SupplierContract.objects.filter(
+                    pk=int(cid), supplier_party=party
+                ).first()
             inv = SupplierInvoiceService.create_draft(
                 supplier_party=party,
                 supplier_invoice_no=request.POST.get("supplier_invoice_no") or "",
                 invoice_date=inv_date,
                 currency=request.POST.get("currency") or "AZN",
-                notes=request.POST.get("notes") or "",
+                notes=notes,
                 lines=lines,
                 actor=request.user,
+                qaima_fields=qaima_fields,
+                contract=contract,
             )
             messages.success(request, _("Podratçı fakturası yaradıldı: %(code)s") % {"code": inv.code})
             return redirect("finance:payable_detail", code=inv.code)
@@ -1016,11 +1221,13 @@ class PayableDetailView(FinancePortalMixin, TemplateView):
                 "invoice": inv,
                 "line_rows": line_rows,
                 "can_mutate": can_mutate_finance(self.request.user),
+                "can_edit_qaima": SupplierInvoiceService.can_edit_qaima_source(inv),
                 "recognition_block": block,
                 "gross": supplier_invoice_gross(inv),
                 "payable_balance": payable_balance(inv),
                 "posted_ap_balance": posted_ap_balance(inv),
                 "recon": payable_recon_snapshot(inv),
+                "source_discrepancy": source_vs_ap_discrepancy(inv),
                 "authorizable_amount": authorizable_payable_amount(inv),
                 "open_auth_amount": open_payment_authorization_amount(inv),
                 "supplier_payments": inv.payments.select_related("journal_entry").all(),
@@ -1029,6 +1236,10 @@ class PayableDetailView(FinancePortalMixin, TemplateView):
                 "commitment_pay_headroom": SupplierInvoiceService.commitment_payment_headroom(
                     inv
                 ),
+                "linked_purchases": purchases_for_invoice(inv),
+                "contracts": SupplierContract.objects.filter(
+                    supplier_party_id=inv.supplier_party_id
+                ).order_by("code"),
             }
         )
         return ctx
@@ -1040,7 +1251,25 @@ class PayableDetailView(FinancePortalMixin, TemplateView):
             return redirect("finance:payable_detail", code=inv.code)
         action = request.POST.get("action")
         try:
-            if action == "validate":
+            if action == "save_qaima_source":
+                qaima_fields = _qaima_fields_from_post(request.POST)
+                cid = (request.POST.get("contract_id") or "").strip()
+                clear_contract = cid == ""
+                contract = None
+                if cid.isdigit():
+                    contract = SupplierContract.objects.filter(
+                        pk=int(cid), supplier_party_id=inv.supplier_party_id
+                    ).first()
+                    clear_contract = False
+                SupplierInvoiceService.update_qaima_source(
+                    inv,
+                    actor=request.user,
+                    contract=contract,
+                    clear_contract=clear_contract,
+                    qaima_fields=qaima_fields,
+                )
+                messages.success(request, _("Qaimə mənbə məlumatları yadda saxlandı."))
+            elif action == "validate":
                 out = SupplierInvoiceService.validate_and_match_or_hold(inv, actor=request.user)
                 if out.status == SupplierInvoiceStatus.HOLD:
                     messages.warning(request, out.hold_reason or _("HOLD."))
@@ -1138,3 +1367,244 @@ class PayableDetailView(FinancePortalMixin, TemplateView):
         except (DomainError, ValueError) as exc:
             messages.error(request, str(exc))
         return redirect("finance:payable_detail", code=inv.code)
+
+
+class ApprovedPurchasesView(FinancePortalMixin, TemplateView):
+    """Təsdiqlənmiş alışlar — open work by default; completed purchases searchable."""
+
+    template_name = "finance/approved_purchases.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        status = normalize_status(self.request.GET.get("status"))
+        focus = normalize_focus(self.request.GET.get("focus"))
+        q = (self.request.GET.get("q") or "").strip()
+        purchases = build_purchases()
+        ctx.update(
+            {
+                "purchases": filter_purchases(
+                    purchases, status=status, q=q, focus=focus
+                ),
+                "status_filter": status,
+                "focus_filter": focus,
+                "q": q,
+                "counts": queue_counts(purchases),
+                "STATUS_OPEN": STATUS_OPEN,
+                "STATUS_DONE": STATUS_DONE,
+                "STATUS_ALL": STATUS_ALL,
+                "FOCUS_INVOICE": FOCUS_INVOICE,
+                "FOCUS_RECEIPT": FOCUS_RECEIPT,
+                "can_mutate": can_mutate_finance(self.request.user),
+            }
+        )
+        return ctx
+
+
+class ApprovedPurchaseDetailView(FinancePortalMixin, TemplateView):
+    template_name = "finance/approved_purchase_detail.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        purchase = get_purchase(self.kwargs["code"])
+        if purchase is None:
+            raise Http404
+        ctx["purchase"] = purchase
+        ctx["can_mutate"] = can_mutate_finance(self.request.user)
+        return ctx
+
+
+class FinanceNotificationsView(FinancePortalMixin, TemplateView):
+    """Accountant in-app notifications. Opening the page does not mark anything read."""
+
+    template_name = "finance/notifications.html"
+
+    def get_context_data(self, **kwargs):
+        from apps.comms.links import notification_target_url, user_notifications
+
+        ctx = super().get_context_data(**kwargs)
+        notes = user_notifications(self.request.user, namespace="finance", limit=200)
+        for note in notes:
+            if not note.target_url and note.event_key.startswith("crm."):
+                note.target_url = notification_target_url(
+                    note, note.ticket, self.request.user, "erp"
+                )
+        ctx["notifications"] = notes
+        return ctx
+
+    def post(self, request, *args, **kwargs):
+        from apps.comms.models import Notification
+
+        qs = Notification.objects.filter(user=request.user, is_read=False)
+        if request.POST.get("action") == "mark_read":
+            note_id = (request.POST.get("id") or "").strip()
+            if note_id.isdigit():
+                qs = qs.filter(pk=int(note_id))
+            elif request.POST.get("all") != "1":
+                qs = qs.none()
+            qs.update(is_read=True)
+        return redirect("finance:notifications")
+
+
+class ResidentsView(FinancePortalMixin, TemplateView):
+    """Read-only resident companies + lease terms for the accountant."""
+
+    template_name = "finance/residents.html"
+
+    def get_context_data(self, **kwargs):
+        from apps.finance.residents import build_resident_rows, resident_company_queryset
+
+        ctx = super().get_context_data(**kwargs)
+        q = (self.request.GET.get("q") or "").strip()
+        rows, matched = build_resident_rows(q=q)
+        ctx.update(
+            {
+                "q": q,
+                "rows": rows,
+                "resident_count": matched,
+                "resident_total": resident_company_queryset().count(),
+            }
+        )
+        return ctx
+
+
+class ResidentDetailView(FinancePortalMixin, TemplateView):
+    """Company card — leases + one-time rent AR subaccount assignment."""
+
+    template_name = "finance/resident_detail.html"
+
+    def get_company(self):
+        from apps.residents.models import ResidentCompany
+
+        return get_object_or_404(
+            ResidentCompany.objects.select_related(
+                "party", "rent_ar_account", "rent_ar_account__parent"
+            ),
+            slug=self.kwargs["slug"],
+            is_internal=False,
+        )
+
+    def get_context_data(self, **kwargs):
+        from apps.finance.rent_ar import eligible_rent_ar_accounts
+        from apps.finance.residents import build_resident_row
+
+        ctx = super().get_context_data(**kwargs)
+        company = self.get_company()
+        ctx["row"] = build_resident_row(company)
+        ctx["company"] = company
+        ctx["rent_ar_choices"] = eligible_rent_ar_accounts()
+        ctx["can_mutate"] = can_mutate_finance(self.request.user)
+        return ctx
+
+    def post(self, request, *args, **kwargs):
+        from apps.finance.rent_ar import RentArAssignmentService
+
+        company = self.get_company()
+        if not can_mutate_finance(request.user):
+            messages.error(request, _("Yalnız mühasib icarə subhesabı təyin edə bilər."))
+            return redirect("finance:resident_detail", slug=company.slug)
+        if request.POST.get("action") != "assign_rent_ar":
+            messages.error(request, _("Naməlum əməliyyat."))
+            return redirect("finance:resident_detail", slug=company.slug)
+        try:
+            acct = get_object_or_404(Account, pk=request.POST.get("account_id"))
+            RentArAssignmentService.assign(company, account=acct, actor=request.user)
+            messages.success(
+                request,
+                _("İcarə subhesabı saxlanıldı: %(c)s") % {"c": acct.code},
+            )
+        except DomainError as exc:
+            messages.error(request, str(exc))
+        return redirect("finance:resident_detail", slug=company.slug)
+
+
+class CreditorsView(FinancePortalMixin, TemplateView):
+    """Kreditorlar register — Faktiki / Rəsmi + reporting period."""
+
+    template_name = "finance/creditors.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        view = (self.request.GET.get("view") or "faktiki").strip().lower()
+        if view not in ("faktiki", "resmi"):
+            view = "faktiki"
+        period = (self.request.GET.get("period") or "").strip()
+        data = build_creditor_register(period=period or None, view=view)
+        ctx.update(data)
+        ctx["can_mutate"] = can_mutate_finance(self.request.user)
+        return ctx
+
+
+class CreditorDetailView(FinancePortalMixin, TemplateView):
+    """Qaimələr for one creditor — preserves filter and period."""
+
+    template_name = "finance/creditor_qaimeler.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        party = get_object_or_404(Party, pk=self.kwargs["party_id"])
+        view = (self.request.GET.get("view") or "faktiki").strip().lower()
+        if view not in ("faktiki", "resmi"):
+            view = "faktiki"
+        period = (self.request.GET.get("period") or "").strip()
+        data = build_creditor_detail(party, period=period or None, view=view)
+        ctx.update(data)
+        ctx["party"] = party
+        ctx["can_mutate"] = can_mutate_finance(self.request.user)
+        return ctx
+
+
+class CreditorOfficialConfirmView(FinancePortalMixin, View):
+    """POST-only rəsmi confirmation — accountant mutate ACL + CSRF."""
+
+    def post(self, request, *args, **kwargs):
+        from apps.billing.models import SupplierInvoice
+
+        inv = get_object_or_404(SupplierInvoice, code=self.kwargs["code"])
+        next_url = (
+            request.POST.get("next")
+            or request.GET.get("next")
+            or reverse("finance:creditor_detail", kwargs={"party_id": inv.supplier_party_id})
+        )
+        if not can_mutate_finance(request.user):
+            messages.error(request, _("Rəsmi təsdiq yalnız mühasib tərəfindən edilə bilər."))
+            return redirect(next_url)
+        try:
+            _inv, created = confirm_official(inv, actor=request.user)
+            if created:
+                messages.success(request, _("Qaimə rəsmi kimi təsdiqləndi."))
+            else:
+                messages.info(request, _("Qaimə artıq rəsmi təsdiqlənib."))
+        except DomainError as exc:
+            messages.error(request, str(exc))
+        return redirect(next_url)
+
+    def get(self, request, *args, **kwargs):
+        return redirect("finance:creditors")
+
+
+class DebtorsView(FinancePortalMixin, TemplateView):
+    """Debitorlar — aylıq icarədar reyestrı (İcarə = RENT only)."""
+
+    template_name = "finance/debtors.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        period = (self.request.GET.get("period") or "").strip()
+        data = build_debtors_register(period=period or None)
+        ctx.update(data)
+        ctx["can_mutate"] = can_mutate_finance(self.request.user)
+        return ctx
+
+
+class SubaccountsView(FinancePortalMixin, View):
+    """Legacy URL — redirect to unified Hesablar page."""
+
+    def get(self, request, *args, **kwargs):
+        parent = (request.GET.get("parent") or "").strip()
+        url = reverse("finance:accounts")
+        if parent:
+            url = f"{url}?parent={parent}"
+        return redirect(url)
+
+    def post(self, request, *args, **kwargs):
+        return redirect("finance:accounts")

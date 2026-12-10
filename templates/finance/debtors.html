@@ -1,0 +1,173 @@
+{% extends "finance/base.html" %}
+{% load i18n l10n %}
+{% block heading %}{% translate "Debitorlar" %}{% endblock %}
+{% block content %}
+<form method="get" class="flex gap-2 mb-3" style="flex-wrap:wrap;align-items:flex-end;">
+  <label>
+    <span class="cp-meta">{% translate "Dövr" %}</span>
+    <input class="cp-input mt-1" type="month" name="period" value="{{ period_key }}">
+  </label>
+  <button class="cp-btn" type="submit">{% translate "Göstər" %}</button>
+</form>
+
+<p class="cp-meta mb-3">
+  {{ period_label_az }}
+  · {% blocktranslate count counter=row_count %}{{ counter }} icarədar{% plural %}{{ counter }} icarədar{% endblocktranslate %}
+  · {% translate "İcarə sütunları yalnız RENT" %}
+  {% if service_charge_excluded %}· {% translate "SERVICE_CHARGE daxil deyil" %}{% endif %}
+</p>
+
+{% if void_without_timestamp_limitation %}
+<p class="cp-card p-card-sm mb-3" style="border-left:3px solid #b45309;">
+  {% translate "Məhdudiyyət: bəzi ləğv olunmuş fakturalarda voided_at yoxdur — əvvəlki ayların yenidən qurulması tam olmaya bilər." %}
+</p>
+{% endif %}
+
+{% if unbilled_charges_exist %}
+<p class="cp-meta mb-3">
+  {% translate "Qeyd: fakturasız RENT/DEPOSIT charge mövcuddur — reyestr yalnız faktura/ödəniş hadisələrinə əsaslanır." %}
+</p>
+{% endif %}
+
+<div class="cp-card" style="padding:0;overflow:auto;">
+  <table class="cp-table">
+    <thead>
+      <tr>
+        <th rowspan="2">{% translate "İcarədar" %}</th>
+        <th rowspan="2">{% translate "VÖEN" %}</th>
+        <th colspan="5">{% translate "Müqavilə" %}</th>
+        <th colspan="2">{% translate "Dövrün əvvəli" %}</th>
+        <th colspan="2">{{ period_label_az }} · {% translate "Hesablama" %}</th>
+        <th colspan="2">{{ period_label_az }} · {% translate "Daxilolma" %}</th>
+        <th colspan="2">{% translate "Dövrün sonu" %}</th>
+      </tr>
+      <tr>
+        <th title="{{ column_meanings.tarixi }}">{% translate "Tarixi" %}<div class="cp-meta">{% translate "İcarə başlanğıcı" %}</div></th>
+        <th title="{{ column_meanings.qiymet }}">{% translate "Qiymət" %}<div class="cp-meta">{% translate "AZN/m²/ay" %}</div></th>
+        <th title="{{ column_meanings.meblegi }}">{% translate "Məbləği" %}<div class="cp-meta">{% translate "Aylıq net icarə" %}</div></th>
+        <th>{% translate "Sahəsi (m²)" %}</th>
+        <th>{% translate "Mərtəbə" %}</th>
+        <th>{% translate "İcarə" %}</th>
+        <th>{% translate "Depozit" %}</th>
+        <th>{% translate "İcarə" %}</th>
+        <th>{% translate "Depozit" %}</th>
+        <th>{% translate "İcarə" %}</th>
+        <th>{% translate "Depozit" %}</th>
+        <th>{% translate "İcarə" %}</th>
+        <th>{% translate "Depozit" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        {% if row.leases %}
+          {% for lease in row.leases %}
+          <tr>
+            {% if forloop.first %}
+            <td rowspan="{{ row.leases|length }}">
+              {{ row.name }}
+              <div class="cp-meta">
+                {% translate "Razılaşdırılmış depozit" %}: {{ row.deposit_agreed.display }}
+                · {% translate "Fakturalanmış" %}: {{ row.deposit_invoiced|unlocalize }}
+                · {% translate "Daxilolmuş" %}: {{ row.deposit_received|unlocalize }}
+              </div>
+              {% if row.unresolved %}
+              <div class="cp-meta" style="color:#b45309;">
+                {% translate "Həll olunmamış daxilolmalar" %}:
+                {% for u in row.unresolved %}
+                  {{ u.invoice_code }} {{ u.amount|unlocalize }}{% if not forloop.last %}; {% endif %}
+                {% endfor %}
+              </div>
+              {% endif %}
+            </td>
+            <td rowspan="{{ row.leases|length }}">{{ row.voen }}</td>
+            {% endif %}
+            <td>{{ lease.tarixi }}</td>
+            <td>{{ lease.qiymet.display }}</td>
+            <td>{{ lease.meblegi.display }}</td>
+            <td>{{ lease.sahe }}</td>
+            <td>{{ lease.mertebe }}</td>
+            {% if forloop.first %}
+            <td rowspan="{{ row.leases|length }}">{{ row.opening_rent|unlocalize }}</td>
+            <td rowspan="{{ row.leases|length }}">{{ row.opening_deposit|unlocalize }}</td>
+            <td rowspan="{{ row.leases|length }}">{{ row.charge_rent|unlocalize }}</td>
+            <td rowspan="{{ row.leases|length }}">{{ row.charge_deposit|unlocalize }}</td>
+            <td rowspan="{{ row.leases|length }}">{{ row.receipt_rent|unlocalize }}</td>
+            <td rowspan="{{ row.leases|length }}">{{ row.receipt_deposit|unlocalize }}</td>
+            <td rowspan="{{ row.leases|length }}"><strong>{{ row.closing_rent|unlocalize }}</strong></td>
+            <td rowspan="{{ row.leases|length }}"><strong>{{ row.closing_deposit|unlocalize }}</strong></td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td>
+              {{ row.name }}
+              <div class="cp-meta">
+                {% translate "Razılaşdırılmış depozit" %}: {{ row.deposit_agreed.display }}
+                · {% translate "Fakturalanmış" %}: {{ row.deposit_invoiced|unlocalize }}
+                · {% translate "Daxilolmuş" %}: {{ row.deposit_received|unlocalize }}
+              </div>
+              {% if row.unresolved %}
+              <div class="cp-meta" style="color:#b45309;">
+                {% translate "Həll olunmamış daxilolmalar" %}:
+                {% for u in row.unresolved %}
+                  {{ u.invoice_code }} {{ u.amount|unlocalize }}{% if not forloop.last %}; {% endif %}
+                {% endfor %}
+              </div>
+              {% endif %}
+            </td>
+            <td>{{ row.voen }}</td>
+            <td colspan="5" class="cp-meta">{% translate "Müqavilə yoxdur / göstərilməyib" %}</td>
+            <td>{{ row.opening_rent|unlocalize }}</td>
+            <td>{{ row.opening_deposit|unlocalize }}</td>
+            <td>{{ row.charge_rent|unlocalize }}</td>
+            <td>{{ row.charge_deposit|unlocalize }}</td>
+            <td>{{ row.receipt_rent|unlocalize }}</td>
+            <td>{{ row.receipt_deposit|unlocalize }}</td>
+            <td><strong>{{ row.closing_rent|unlocalize }}</strong></td>
+            <td><strong>{{ row.closing_deposit|unlocalize }}</strong></td>
+          </tr>
+        {% endif %}
+      {% empty %}
+      <tr><td colspan="15" class="cp-meta">{% translate "Debitor tapılmadı." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if unresolved_receipts %}
+<div class="cp-card p-card mt-4">
+  <div class="cp-section">{% translate "Həll olunmamış daxilolmalar (İcarəyə yazılmayıb)" %}</div>
+  <p class="cp-meta mb-2">
+    {% translate "Qarışıq RENT+SERVICE_CHARGE və ya allocation olmayan ödənişlər. Cəmlər faktura ilə izlənilə bilər." %}
+  </p>
+  <table class="cp-table">
+    <thead>
+      <tr>
+        <th>{% translate "İcarədar" %}</th>
+        <th>{% translate "Faktura" %}</th>
+        <th>{% translate "Ödəniş tarixi" %}</th>
+        <th>{% translate "Məbləğ" %}</th>
+        <th>{% translate "Səbəb" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in unresolved_receipts %}
+      <tr>
+        <td>{{ u.company }}</td>
+        <td>{{ u.invoice_code }}</td>
+        <td>{{ u.paid_at }}</td>
+        <td>{{ u.amount|unlocalize }}</td>
+        <td>{{ u.reason }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<p class="cp-meta mt-3">
+  {% translate "Qalıq = dövrün əvvəli + hesablama − daxilolma. İcarə yalnız RENT sətirlərindən; SERVICE_CHARGE İcarə sütununa daxil edilmir. Sıfır dəyərlər saxlanılır; mənbə yoxdursa «Göstərilməyib»." %}
+  {% translate "Tarixi = icarə başlanğıc tarixi (ayrı imza tarixi modeldə yoxdur)." %}
+</p>
+{% endblock %}

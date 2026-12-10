@@ -1,37 +1,144 @@
 {% extends "finance/base.html" %}
 {% load i18n %}
-{% block heading %}{% translate "Hesablar planı (CoA)" %}{% endblock %}
+{% block heading %}{% translate "Hesablar" %}{% endblock %}
 {% block content %}
+<p class="cp-meta mb-3">
+  {% translate "Vahid hesab planı. Subhesablar valideynin altında göstərilir. Draft → mühasib aktivləşdirmə; aktiv kod dəyişikliyi Management təsdiqi ilə." %}
+</p>
+
+{% if can_mutate %}
 <div class="cp-card p-card mb-4">
-  <p class="cp-meta mb-3">{% translate "A.6: 3-rəqəm beynəlxalq CoA — Excel import (code, name, type)." %}</p>
-  {% if can_mutate %}
-  <form method="post" enctype="multipart/form-data" class="flex gap-2" style="flex-wrap:wrap;align-items:end;">
+  <div class="cp-section">{% translate "CoA Excel import" %}</div>
+  <form method="post" enctype="multipart/form-data" class="flex gap-2 mt-2" style="flex-wrap:wrap;align-items:end;">
     {% csrf_token %}
+    <input type="hidden" name="action" value="import_coa">
     <input class="cp-input" type="file" name="coa_file" accept=".xlsx" required>
     <button class="cp-btn" type="submit">{% translate "Import" %}</button>
   </form>
+</div>
+{% endif %}
+
+{% if parents_missing %}
+<div class="cp-card p-card mb-4" style="border-left:3px solid #b45309;">
+  <p class="mb-2">
+    {% translate "Valideyn hesablar çatışmır" %}: {{ parents_missing|join:", " }}.
+    {% translate "Adi GET heç nə yaratmır." %}
+  </p>
+  {% if can_mutate %}
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="ensure_parents">
+    <button class="cp-btn" type="submit">{% translate "214 və 217 setup" %}</button>
+  </form>
   {% endif %}
 </div>
-<div class="cp-card p-card">
+{% elif can_mutate %}
+<form method="post" class="mb-3">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="ensure_parents">
+  <button class="cp-btn-ghost" type="submit">{% translate "Valideynləri yenidən yoxla / setup" %}</button>
+</form>
+{% endif %}
+
+{% if can_mutate %}
+<div class="cp-card p-card mb-4" id="add-subaccount">
+  <div class="cp-section">{% translate "Subhesab əlavə et" %}</div>
+  <form method="post" class="flex gap-2 mt-2" style="flex-wrap:wrap;align-items:flex-end;">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create_draft">
+    <label>
+      <span class="cp-meta">{% translate "Valideyn" %}</span>
+      <select class="cp-input mt-1" name="parent_code" id="parent_code" required>
+        {% for code, name in allowed_parents.items %}
+        <option value="{{ code }}" {% if preselect_parent == code %}selected{% endif %}>{{ code }} — {{ name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      <span class="cp-meta">{% translate "Kod" %}</span>
+      <input class="cp-input mt-1" name="code" placeholder="214.1" required>
+    </label>
+    <label>
+      <span class="cp-meta">{% translate "Ad" %}</span>
+      <input class="cp-input mt-1" name="name" required>
+    </label>
+    <button class="cp-btn" type="submit">{% translate "Draft yarat" %}</button>
+  </form>
+  <p class="cp-meta mt-2">{% translate "Nümunələr (avtomatik yaradılmır — əl ilə)" %}:</p>
+  <ul class="cp-meta" style="padding-left:1.2rem;">
+    {% for code, name, parent in examples %}
+    <li>{{ code }} — {{ name }} ({{ parent }})</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="cp-card" style="padding:0;overflow:auto;">
   <table class="cp-table">
     <thead>
       <tr>
-        <th>{% translate "Kod" %}</th>
-        <th>{% translate "Ad" %}</th>
+        <th>{% translate "Kod / Ad" %}</th>
         <th>{% translate "Tip" %}</th>
+        <th>{% translate "Status" %}</th>
+        <th>{% translate "Təsdiq" %}</th>
+        <th>{% translate "Əməliyyat" %}</th>
       </tr>
     </thead>
     <tbody>
-      {% for a in accounts %}
-      <tr>
-        <td>{{ a.code }}</td>
-        <td>{{ a.name }}</td>
-        <td>{{ a.get_account_type_display }}</td>
+      {% for row in rows %}
+      <tr class="{% if row.eligible_for_child or row.depth == 0 %}coa-parent{% endif %}">
+        <td style="padding-left:{% widthratio row.depth 1 24 %}px;">
+          {% if row.depth %}
+          <span class="cp-meta" aria-hidden="true">↳</span>
+          <span class="cp-meta">{% translate "Subhesab" %}</span>
+          {% endif %}
+          {% if row.depth == 0 or row.eligible_for_child %}
+          <strong>{{ row.code }}</strong> {{ row.name }}
+          {% else %}
+          <span>{{ row.code }}</span> {{ row.name }}
+          {% endif %}
+        </td>
+        <td>{{ row.account.get_account_type_display }}</td>
+        <td>
+          {% if row.lifecycle == "draft" %}{% translate "Draft" %}
+          {% elif row.is_active %}{% translate "Aktiv" %}
+          {% else %}{% translate "Passiv" %}{% endif %}
+        </td>
+        <td>
+          {% if row.proposed_code %}
+            {{ row.code }} → {{ row.proposed_code }}
+            <div class="cp-meta">{% translate "Management gözləyir" %}</div>
+          {% else %}—{% endif %}
+        </td>
+        <td>
+          {% if can_mutate and row.eligible_for_child %}
+          <a class="cp-btn-ghost" href="{% url 'finance:accounts' %}?parent={{ row.code }}#add-subaccount">{% translate "Subhesab əlavə et" %}</a>
+          {% endif %}
+          {% if can_mutate and row.lifecycle == "draft" %}
+          <form method="post" style="display:inline;">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="activate">
+            <input type="hidden" name="account_id" value="{{ row.account.pk }}">
+            <button class="cp-btn" type="submit">{% translate "Aktivləşdir" %}</button>
+          </form>
+          {% elif can_mutate and row.lifecycle == "active" and row.is_subaccount and not row.proposed_code %}
+          <form method="post" class="flex gap-1" style="flex-wrap:wrap;align-items:center;">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="request_renumber">
+            <input type="hidden" name="account_id" value="{{ row.account.pk }}">
+            <input class="cp-input" name="proposed_code" placeholder="{% translate 'Yeni kod' %}" required style="width:7rem;">
+            <button class="cp-btn" type="submit">{% translate "Renumber" %}</button>
+          </form>
+          {% endif %}
+        </td>
       </tr>
       {% empty %}
-      <tr><td colspan="3" class="cp-meta">{% translate "Boş" %}</td></tr>
+      <tr><td colspan="5" class="cp-meta">{% translate "Boş" %}</td></tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
+<style>
+  .coa-parent td:first-child { font-weight: inherit; }
+</style>
 {% endblock %}

@@ -1,7 +1,7 @@
 {% extends "finance/base.html" %}
-{% load i18n %}
+{% load i18n l10n %}
 {% block heading %}{{ invoice.code }}{% endblock %}
-{% block back_trail %}{% endblock %}
+{% block back_trail %}{% for lp in linked_purchases %} · <a href="{{ lp.detail_url }}">{% translate "Təsdiqlənmiş alış" %}: {{ lp.code }}</a>{% endfor %}{% endblock %}
 {% block content %}
 <div class="cp-card p-card mb-4">
   <div class="flex gap-3" style="flex-wrap:wrap;">
@@ -16,6 +16,57 @@
   <p class="mt-2"><a href="{% url 'finance:journal_detail' code=invoice.journal_entry.code %}">{{ invoice.journal_entry.code }}</a>
     {% if invoice.journal_entry.posted %}· {% translate "posted" %}{% else %}· {% translate "unposted" %}{% endif %}
   </p>
+  {% endif %}
+  {% if source_discrepancy %}
+  <p class="cp-meta mt-2" style="color:var(--cp-danger);">{{ source_discrepancy.message }}</p>
+  {% endif %}
+  {% if invoice.is_official %}
+  <p class="cp-meta mt-2">{% translate "Rəsmi" %}: ✓ · {{ invoice.official_confirmed_at }}</p>
+  {% endif %}
+</div>
+
+<div class="cp-card p-card mb-4">
+  <div class="cp-section">{% translate "Qaimə mənbə məlumatları" %}</div>
+  {% if can_edit_qaima and can_mutate %}
+  <form method="post" class="mt-2">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save_qaima_source">
+    <div class="flex gap-3" style="flex-wrap:wrap;">
+      <label style="flex:1 1 120px;"><span class="cp-meta">{% translate "Qaimə seriyası" %}</span><input class="cp-input mt-1" name="qaima_series" value="{{ invoice.qaima_series }}"></label>
+      <label style="flex:1 1 120px;"><span class="cp-meta">{% translate "Qaimə nömrəsi" %}</span><input class="cp-input mt-1" name="qaima_number" value="{{ invoice.qaima_number }}"></label>
+      <label style="flex:1 1 140px;"><span class="cp-meta">{% translate "Qaimə/Akt növləri" %}</span><input class="cp-input mt-1" name="qaima_akt_type" value="{{ invoice.qaima_akt_type }}"></label>
+      <label style="flex:1 1 140px;"><span class="cp-meta">{% translate "Vəziyyəti (mənbə)" %}</span><input class="cp-input mt-1" name="source_status" value="{{ invoice.source_status }}"></label>
+      <label style="flex:1 1 120px;"><span class="cp-meta">{% translate "Malın ƏDV-siz ümumi dəyəri" %}</span><input class="cp-input mt-1" name="source_net" value="{% if invoice.source_net is not None %}{{ invoice.source_net|unlocalize }}{% endif %}"></label>
+      <label style="flex:1 1 120px;"><span class="cp-meta">{% translate "Malın ƏDV məbləği" %}</span><input class="cp-input mt-1" name="source_vat" value="{% if invoice.source_vat is not None %}{{ invoice.source_vat|unlocalize }}{% endif %}"></label>
+      <label style="flex:1 1 120px;"><span class="cp-meta">{% translate "Yekun məbləğ" %}</span><input class="cp-input mt-1" name="source_gross" value="{% if invoice.source_gross is not None %}{{ invoice.source_gross|unlocalize }}{% endif %}"></label>
+      <label style="flex:1 1 120px;"><span class="cp-meta">{% translate "Avans Seriası" %}</span><input class="cp-input mt-1" name="advance_series" value="{{ invoice.advance_series }}"></label>
+      <label style="flex:1 1 120px;"><span class="cp-meta">{% translate "Avans Nömrəsi" %}</span><input class="cp-input mt-1" name="advance_number" value="{{ invoice.advance_number }}"></label>
+      <label style="flex:1 1 160px;"><span class="cp-meta">{% translate "İş" %}</span><input class="cp-input mt-1" name="work_label" value="{{ invoice.work_label }}"></label>
+      <label style="flex:1 1 140px;"><span class="cp-meta">{% translate "Kateqoriya" %}</span><input class="cp-input mt-1" name="work_category" value="{{ invoice.work_category }}"></label>
+      <label style="flex:1 1 180px;">
+        <span class="cp-meta">{% translate "Müqavilə" %}</span>
+        <select class="cp-input mt-1" name="contract_id">
+          <option value="">—</option>
+          {% for c in contracts %}
+          <option value="{{ c.pk }}" {% if invoice.contract_id == c.pk %}selected{% endif %}>{{ c.code }}{% if c.value is not None %} · {{ c.value }}{% endif %}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <label class="mt-2" style="display:block;"><span class="cp-meta">{% translate "Əsas qeyd" %}</span><input class="cp-input mt-1" name="main_note" value="{{ invoice.main_note }}"></label>
+    <label class="mt-2" style="display:block;"><span class="cp-meta">{% translate "Əlavə qeyd" %}</span><input class="cp-input mt-1" name="extra_note" value="{{ invoice.extra_note }}"></label>
+    <button class="cp-btn mt-3" type="submit">{% translate "Mənbəni yadda saxla" %}</button>
+  </form>
+  {% else %}
+  <div class="flex gap-3 mt-2" style="flex-wrap:wrap;">
+    <div style="flex:1 1 120px;"><div class="cp-meta">{% translate "Qaimə seriyası" %}</div><div>{{ invoice.qaima_series|default:"—" }}</div></div>
+    <div style="flex:1 1 120px;"><div class="cp-meta">{% translate "Qaimə nömrəsi" %}</div><div>{{ invoice.qaima_number|default:invoice.supplier_invoice_no }}</div></div>
+    <div style="flex:1 1 120px;"><div class="cp-meta">{% translate "Vəziyyəti" %}</div><div>{{ invoice.source_status|default:"—" }}</div></div>
+    <div style="flex:1 1 120px;"><div class="cp-meta">{% translate "Yekun (mənbə)" %}</div><div>{% if invoice.source_gross is not None %}{{ invoice.source_gross|unlocalize }}{% else %}{% translate "Göstərilməyib" %}{% endif %}</div></div>
+    <div style="flex:1 1 120px;"><div class="cp-meta">{% translate "İş" %}</div><div>{{ invoice.work_label|default:"—" }}</div></div>
+    <div style="flex:1 1 120px;"><div class="cp-meta">{% translate "Kateqoriya" %}</div><div>{{ invoice.work_category|default:"—" }}</div></div>
+  </div>
+  {% if not can_edit_qaima %}<p class="cp-meta mt-2">{% translate "Tanınmış, ödənişli və ya posted sənədin mənbə sahələri kilidlidir." %}</p>{% endif %}
   {% endif %}
 </div>
 
@@ -148,7 +199,7 @@
   <form method="post" class="flex gap-2" style="flex-wrap:wrap;align-items:flex-end;">
     {% csrf_token %}
     <input type="hidden" name="action" value="settle_under_commitment">
-    <label><span class="cp-meta">{% translate "Ödəniş məbləği" %}</span><input class="cp-input mt-1" name="amount" value="{% if authorizable_amount < commitment_pay_headroom %}{{ authorizable_amount }}{% else %}{{ commitment_pay_headroom }}{% endif %}" required></label>
+    <label><span class="cp-meta">{% translate "Ödəniş məbləği" %}</span><input class="cp-input mt-1" name="amount" value="{% if authorizable_amount < commitment_pay_headroom %}{{ authorizable_amount|unlocalize }}{% else %}{{ commitment_pay_headroom|unlocalize }}{% endif %}" required></label>
     <label><span class="cp-meta">{% translate "Settlement tarixi" %}</span><input class="cp-input mt-1" type="date" name="paid_at" required></label>
     <label><span class="cp-meta">{% translate "Bank ref (sübut)" %}</span><input class="cp-input mt-1" name="reference" required placeholder="TRX-…"></label>
     <label><span class="cp-meta">{% translate "Metod" %}</span><input class="cp-input mt-1" name="method" value="bank"></label>
@@ -159,7 +210,7 @@
   <form method="post" class="flex gap-2" style="flex-wrap:wrap;align-items:flex-end;">
     {% csrf_token %}
     <input type="hidden" name="action" value="request_pay">
-    <label><span class="cp-meta">{% translate "Ödəniş məbləği" %}</span><input class="cp-input mt-1" name="amount" value="{{ authorizable_amount }}" required></label>
+    <label><span class="cp-meta">{% translate "Ödəniş məbləği" %}</span><input class="cp-input mt-1" name="amount" value="{{ authorizable_amount|unlocalize }}" required></label>
     <label><span class="cp-meta">{% translate "Metod" %}</span><input class="cp-input mt-1" name="method" value="bank"></label>
     <button class="cp-btn" type="submit">{% translate "Ödəniş sorğusu" %}</button>
   </form>

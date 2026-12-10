@@ -65,13 +65,32 @@ def sync_procurement_cost(wo) -> None:
 
 
 @transaction.atomic
-def save_cost_sheet(wo, *, material_rows, labor_rows, resident_amount, billable) -> None:
+def save_cost_sheet(
+    wo,
+    *,
+    material_rows,
+    labor_rows,
+    resident_amount,
+    billable=None,
+    cost_responsibility=None,
+    charge_basis: str = "",
+    actor=None,
+) -> None:
+    from apps.maintenance.billing import apply_cost_responsibility, resolve_cost_responsibility_input
+
     _apply_rows(wo, CostLineKind.MATERIAL, material_rows)
     _apply_rows(wo, CostLineKind.LABOR, labor_rows)
-    wo.billable = billable
-    wo.resident_amount = resident_amount
-    wo.save(update_fields=["billable", "resident_amount"])
     refresh_cost_totals(wo)
+    responsibility = resolve_cost_responsibility_input(
+        raw=cost_responsibility, billable_legacy=bool(billable)
+    )
+    apply_cost_responsibility(
+        wo,
+        responsibility=responsibility,
+        resident_amount=resident_amount,
+        charge_basis=charge_basis,
+        actor=actor,
+    )
 
 
 def _apply_rows(wo, kind, rows) -> None:

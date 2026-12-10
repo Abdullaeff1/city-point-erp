@@ -137,7 +137,7 @@ class Phase4421StandaloneWorkOrderTests(TestCase):
         self.client.force_login(self.fm)
         form = self.client.get(reverse("erp:work_order_create"))
         self.assertEqual(form.status_code, 200)
-        self.assertContains(form, "Yeni iş tapşırığı")
+        self.assertContains(form, "Yeni iş sifarişi")
 
         token = form.context["submit_token"]
         create = self.client.post(

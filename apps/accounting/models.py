@@ -11,6 +11,11 @@ class AccountType(models.TextChoices):
     EXPENSE = "expense", _("Expense")
 
 
+class AccountLifecycle(models.TextChoices):
+    DRAFT = "draft", _("Draft")
+    ACTIVE = "active", _("Active")
+
+
 class Account(models.Model):
     code = models.CharField(max_length=32, unique=True)
     name = models.CharField(max_length=200)
@@ -23,12 +28,66 @@ class Account(models.Model):
         related_name="children",
     )
     is_active = models.BooleanField(default=True)
+    # Subaccount lifecycle (parents / imported CoA rows default to active)
+    lifecycle_status = models.CharField(
+        max_length=16,
+        choices=AccountLifecycle.choices,
+        default=AccountLifecycle.ACTIVE,
+    )
+    proposed_code = models.CharField(max_length=32, blank=True)
+    proposed_name = models.CharField(max_length=200, blank=True)
+    renumber_approval = models.ForeignKey(
+        "workflows.ApprovalRequest",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="account_renumber_targets",
+    )
 
     class Meta:
         ordering = ["code"]
 
     def __str__(self):
         return f"{self.code} {self.name}"
+
+    def save(self, *args, **kwargs):
+        # Renumber apply sets _allow_code_change; admin/API must not bypass.
+        if self.pk and not getattr(self, "_allow_code_change", False):
+            from apps.finance.subaccounts import guard_active_account_code_change
+
+            guard_active_account_code_change(self, self.code)
+        super().save(*args, **kwargs)
+
+
+class AccountCodeHistory(models.Model):
+    """Preserves codes used on posted/closed-period reports after renumbering."""
+
+    account = models.ForeignKey(
+        Account, on_delete=models.CASCADE, related_name="code_history"
+    )
+    code = models.CharField(max_length=32, db_index=True)
+    valid_from = models.DateTimeField()
+    valid_to = models.DateTimeField(null=True, blank=True)
+    changed_by = models.ForeignKey(
+        "accounts.User",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="account_code_changes",
+    )
+    approval_request = models.ForeignKey(
+        "workflows.ApprovalRequest",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="account_code_history",
+    )
+
+    class Meta:
+        ordering = ["-valid_from", "-id"]
+
+    def __str__(self):
+        return f"{self.code}@{self.account_id}"
 
 
 class JournalEntry(models.Model):

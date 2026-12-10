@@ -1,0 +1,122 @@
+{% extends "finance/base.html" %}
+{% load i18n %}
+{% block heading %}{% translate "Rezidentlər" %}{% endblock %}
+{% block content %}
+<div class="flex gap-2 mb-3" style="flex-wrap:wrap;align-items:center;justify-content:space-between;">
+  <p class="cp-meta" style="margin:0;">
+    {% blocktranslate count counter=resident_count %}{{ counter }} şirkət{% plural %}{{ counter }} şirkət{% endblocktranslate %}
+    {% if q %}· «{{ q }}»{% endif %}
+    {% if resident_count != resident_total %}
+    · {% blocktranslate with total=resident_total %}ümumi {{ total }}{% endblocktranslate %}
+    {% endif %}
+  </p>
+  <form method="get" class="flex gap-2" style="align-items:center;margin:0;">
+    <label class="visually-hidden" for="fin-resident-q">{% translate "Axtarış" %}</label>
+    <input id="fin-resident-q" class="cp-input" type="search" name="q" value="{{ q }}"
+           placeholder="{% translate 'Şirkət adı və ya VÖEN' %}" style="min-width:14rem;">
+    <button class="cp-btn" type="submit">{% translate "Axtar" %}</button>
+    {% if q %}
+    <a class="cp-btn-ghost" href="{% url 'finance:residents' %}">{% translate "Təmizlə" %}</a>
+    {% endif %}
+  </form>
+</div>
+
+<div class="cp-card" style="padding:0;overflow:auto;">
+  <table class="cp-table">
+    <thead>
+      <tr>
+        <th>{% translate "Şirkətin adı" %}</th>
+        <th>{% translate "VÖEN" %}</th>
+        <th>{% translate "Müqavilə №" %}</th>
+        <th>{% translate "Müqavilə dəyəri" %}</th>
+        <th>{% translate "Müqavilə müddəti" %}</th>
+        <th>{% translate "İcarə sahəsi" %}</th>
+        <th>{% translate "Status" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        {% if row.current_leases %}
+          {% for lease in row.current_leases %}
+          <tr>
+            {% if forloop.first %}
+            <td rowspan="{{ row.current_leases|length }}">
+              <a href="{% url 'finance:resident_detail' slug=row.slug %}">{{ row.name }}</a>
+            </td>
+            <td rowspan="{{ row.current_leases|length }}">{{ row.voen_display }}</td>
+            {% endif %}
+            <td><a href="{% url 'finance:resident_detail' slug=row.slug %}">{{ lease.code }}</a></td>
+            <td>
+              <div>{{ lease.amount_label }}: {{ lease.monthly_rent.display }}</div>
+              <div class="cp-meta">{{ lease.service_label }}: {{ lease.monthly_service_charge.display }}</div>
+            </td>
+            <td>
+              {{ lease.term_display }}
+              {% if lease.space_label %}<div class="cp-meta">{{ lease.space_label }}</div>{% endif %}
+            </td>
+            <td>{{ lease.area_display }}</td>
+            <td>{{ lease.status_display }}</td>
+          </tr>
+          {% endfor %}
+        {% elif not row.previous_leases %}
+          <tr>
+            <td><a href="{% url 'finance:resident_detail' slug=row.slug %}">{{ row.name }}</a></td>
+            <td>{{ row.voen_display }}</td>
+            <td colspan="5" class="cp-meta">{{ row.no_contract_label }}</td>
+          </tr>
+        {% else %}
+          <tr>
+            <td><a href="{% url 'finance:resident_detail' slug=row.slug %}">{{ row.name }}</a></td>
+            <td>{{ row.voen_display }}</td>
+            <td colspan="5" class="cp-meta">{% translate "Cari müqavilə yoxdur" %}</td>
+          </tr>
+        {% endif %}
+        {% if row.previous_leases %}
+          <tr class="fin-resident-prev">
+            <td colspan="7">
+              <details>
+                <summary class="cp-meta" style="cursor:pointer;">
+                  {% blocktranslate count counter=row.previous_leases|length %}Əvvəlki müqavilə ({{ counter }}){% plural %}Əvvəlki müqavilələr ({{ counter }}){% endblocktranslate %}
+                </summary>
+                <table class="cp-table" style="margin:8px 0 4px;">
+                  <thead>
+                    <tr>
+                      <th>{% translate "Müqavilə №" %}</th>
+                      <th>{% translate "Müqavilə dəyəri" %}</th>
+                      <th>{% translate "Müqavilə müddəti" %}</th>
+                      <th>{% translate "İcarə sahəsi" %}</th>
+                      <th>{% translate "Status" %}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for lease in row.previous_leases %}
+                    <tr>
+                      <td>{{ lease.code }}</td>
+                      <td>
+                        <div>{{ lease.amount_label }}: {{ lease.monthly_rent.display }}</div>
+                        <div class="cp-meta">{{ lease.service_label }}: {{ lease.monthly_service_charge.display }}</div>
+                      </td>
+                      <td>
+                        {{ lease.term_display }}
+                        {% if lease.space_label %}<div class="cp-meta">{{ lease.space_label }}</div>{% endif %}
+                      </td>
+                      <td>{{ lease.area_display }}</td>
+                      <td>{{ lease.status_display }}</td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </details>
+            </td>
+          </tr>
+        {% endif %}
+      {% empty %}
+        <tr><td colspan="7" class="cp-meta">{% translate "Rezident şirkət tapılmadı." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="cp-meta mt-3">
+  {% translate "Məbləğlər Lease modelindən gələn aylıq icarə və xidmət haqqıdır (ümumi müqavilə dəyəri yoxdur). Faktura və ya ödənişdən hesablanmır." %}
+</p>
+{% endblock %}

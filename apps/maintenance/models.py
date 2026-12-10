@@ -27,6 +27,20 @@ class PlanFrequency(models.TextChoices):
     METER = "meter", _("Meter")
 
 
+class CostResponsibility(models.TextChoices):
+    """Who covers the repair — distinct from legacy billable default=False."""
+
+    PENDING = "pending", _("Qərar gözlənilir")
+    BUILDING = "building", _("Bina qarşılayır")
+    RESIDENT = "resident", _("Rezident qarşılayır")
+
+
+class CostChargeBasis(models.TextChoices):
+    MATERIAL = "material", _("Material")
+    LABOR = "labor", _("İşçilik")
+    BOTH = "both", _("Material və işçilik")
+
+
 class WorkOrder(models.Model):
     code = models.CharField(max_length=32, unique=True)
     title = models.CharField(max_length=200)
@@ -91,6 +105,26 @@ class WorkOrder(models.Model):
         related_name="assigned_work_orders",
     )
     billable = models.BooleanField(default=False)
+    cost_responsibility = models.CharField(
+        max_length=16,
+        choices=CostResponsibility.choices,
+        default=CostResponsibility.PENDING,
+        db_index=True,
+    )
+    cost_responsibility_decided_at = models.DateTimeField(null=True, blank=True)
+    cost_responsibility_decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="wo_cost_decisions",
+    )
+    cost_charge_basis = models.CharField(
+        max_length=16,
+        choices=CostChargeBasis.choices,
+        blank=True,
+        default="",
+    )
     material_cost = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     labor_cost = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     resident_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
@@ -103,6 +137,22 @@ class WorkOrder(models.Model):
 
     def __str__(self):
         return self.code
+
+    @property
+    def cost_responsibility_label(self) -> str:
+        return self.get_cost_responsibility_display()
+
+    @property
+    def billing_company(self):
+        """Resident company responsible when charging the tenant."""
+        if self.party_id:
+            company = getattr(self.party, "legacy_resident_company", None)
+            if company is not None:
+                return company
+        ticket = self.ticket if self.ticket_id else None
+        if ticket is not None:
+            return ticket.company
+        return None
 
 
 class WorkOrderMaterialLine(models.Model):

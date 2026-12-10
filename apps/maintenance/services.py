@@ -4,7 +4,6 @@ from calendar import monthrange
 from django.db import transaction
 from django.utils import timezone
 
-from apps.billing.models import Charge, ChargeSource
 from apps.core import events as bus
 from apps.core.services import DomainError, Service
 from apps.maintenance.models import (
@@ -15,7 +14,6 @@ from apps.maintenance.models import (
     WorkOrderPriority,
     WorkOrderStatus,
 )
-from apps.parties.resolvers import party_for_company
 
 
 def next_wo_code():
@@ -283,21 +281,6 @@ class WorkOrderService(Service):
                     (wo.description or "").rstrip() + "\n\n[Texniki nəticə]\n" + tech_note
                 ).strip()
                 update.append("description")
-            amount = wo.resident_amount
-            if wo.billable and amount and amount > 0:
-                party = wo.party
-                ticket = wo.ticket if wo.ticket_id else None
-                if not party and ticket is not None and ticket.company_id:
-                    party = party_for_company(ticket.company, ensure=True)
-                if party and not wo.charges.filter(source=ChargeSource.WORK_ORDER).exists():
-                    Charge.objects.create(
-                        party=party,
-                        space=wo.space,
-                        source=ChargeSource.WORK_ORDER,
-                        description=f"İş sifarişi {wo.code}",
-                        amount=amount,
-                        work_order=wo,
-                    )
             bus.emit(
                 bus.WORK_ORDER_CLOSED,
                 payload={
@@ -312,6 +295,11 @@ class WorkOrderService(Service):
                 event_key=f"wo.closed.{wo.pk}",
             )
         wo.save(update_fields=update)
+        if status == WorkOrderStatus.COMPLETED:
+            from apps.maintenance.billing import ensure_work_order_charge
+
+            # After status is persisted — only explicit resident decision creates Charge.
+            ensure_work_order_charge(wo)
         if status in (WorkOrderStatus.COMPLETED, WorkOrderStatus.CANCELLED):
             sync_ticket_from_work_order(wo, actor=actor)
             if status == WorkOrderStatus.COMPLETED:

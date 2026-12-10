@@ -16,6 +16,63 @@
 </div>
 {% endif %}
 
+{% if pending_wo_decisions %}
+<div class="cp-card p-card mb-4" id="wo-pending">
+  <div class="cp-section">{% translate "Təmir xərci qərarı gözlənilir" %}</div>
+  <p class="cp-meta mt-1">{% translate "Texniki tamamlanıb; Charge yalnız açıq «Rezident qarşılayır» qərarından sonra yaranır. Növbəti addım — Təchizat/xidmət masası." %}</p>
+  <table class="cp-table mt-3">
+    <thead>
+      <tr>
+        <th>{% translate "İş sifarişi" %}</th>
+        <th>{% translate "Şirkət" %}</th>
+        <th>{% translate "Tamamlanıb" %}</th>
+        <th>{% translate "Daxili yekun" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for wo in pending_wo_decisions %}
+      <tr>
+        <td>
+          <strong>{{ wo.code }}</strong>
+          <div class="cp-meta">{{ wo.title }}</div>
+        </td>
+        <td>{% if wo.ticket and wo.ticket.company %}{{ wo.ticket.company.name }}{% else %}—{% endif %}</td>
+        <td>{% if wo.completed_at %}{{ wo.completed_at|date:"d.m.Y H:i" }}{% else %}—{% endif %}</td>
+        <td>{{ wo.material_cost }} + {{ wo.labor_cost }} AZN</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if wo_unbilled_charges %}
+<div class="cp-card p-card mb-4" id="wo-unbilled">
+  <div class="cp-section">{% translate "Faktura gözləyən təmir haqları" %}</div>
+  <p class="cp-meta mt-1">{% translate "Rezident ödəməsi; podratçı kreditorlarından ayrıdır." %}</p>
+  <table class="cp-table mt-3">
+    <thead>
+      <tr>
+        <th>{% translate "Charge" %}</th>
+        <th>{% translate "İş sifarişi" %}</th>
+        <th>{% translate "Şirkət" %}</th>
+        <th>{% translate "Məbləğ" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in wo_unbilled_charges %}
+      <tr>
+        <td>{{ c.description }}</td>
+        <td>{% if c.work_order_id %}<strong>{{ c.work_order.code }}</strong>{% else %}—{% endif %}</td>
+        <td>{{ c.party.display_name }}</td>
+        <td>{{ c.amount }} {{ c.currency }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
 <div class="cp-card p-card mb-4">
   <div class="cp-section">{% translate "Fakturasız (şirkət üzrə)" %}</div>
   {% if party_groups %}
@@ -70,7 +127,12 @@
     <tbody>
       {% for c in charges %}
       <tr>
-        <td>{{ c.description }}</td>
+        <td>
+          {{ c.description }}
+          {% if c.work_order_id %}
+          <div class="cp-meta">{{ c.work_order.code }}</div>
+          {% endif %}
+        </td>
         <td>{{ c.get_source_display }}</td>
         <td>{% if c.period_start %}{{ c.period_start|date:"Y-m" }}{% else %}—{% endif %}</td>
         <td>{% if c.lease_id %}{{ c.lease.code }}{% else %}—{% endif %}</td>

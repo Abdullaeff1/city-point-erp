@@ -1,0 +1,70 @@
+{% extends "finance/base.html" %}
+{% load i18n cp_nav %}
+{% block heading %}{% translate "Təsdiqlənmiş alışlar" %}{% endblock %}
+{% block content %}
+<p class="cp-meta mb-3">{% translate "Rəhbərliyin qiymətli təsdiq verdiyi alışlar. Burada sifariş, mal qəbulu, faktura və ödəniş mərhələləri ayrı-ayrılıqda izlənir; siyahı özü heç bir faktura və ya ödəniş yaratmır." %}</p>
+
+<div class="flex gap-2 mb-3" style="flex-wrap:wrap;align-items:center;">
+  <a class="{% if status_filter == STATUS_OPEN and not focus_filter %}cp-btn{% else %}cp-btn-ghost{% endif %}" href="?status=open{% if q %}&q={{ q|urlencode }}{% endif %}">{% translate "Açıq" %} ({{ counts.open }})</a>
+  <a class="{% if status_filter == STATUS_OPEN and focus_filter == FOCUS_INVOICE %}cp-btn{% else %}cp-btn-ghost{% endif %}" href="?status=open&focus={{ FOCUS_INVOICE }}{% if q %}&q={{ q|urlencode }}{% endif %}">{% translate "Faktura gözlənilir" %} ({{ counts.invoice }})</a>
+  <a class="{% if status_filter == STATUS_OPEN and focus_filter == FOCUS_RECEIPT %}cp-btn{% else %}cp-btn-ghost{% endif %}" href="?status=open&focus={{ FOCUS_RECEIPT }}{% if q %}&q={{ q|urlencode }}{% endif %}">{% translate "Mal qəbulu gözlənilir" %} ({{ counts.receipt }})</a>
+  <a class="{% if status_filter == STATUS_DONE %}cp-btn{% else %}cp-btn-ghost{% endif %}" href="?status=done{% if q %}&q={{ q|urlencode }}{% endif %}">{% translate "Tamamlanıb" %} ({{ counts.done }})</a>
+  <a class="{% if status_filter == STATUS_ALL %}cp-btn{% else %}cp-btn-ghost{% endif %}" href="?status=all{% if q %}&q={{ q|urlencode }}{% endif %}">{% translate "Hamısı" %} ({{ counts.all }})</a>
+  <form method="get" class="flex gap-2" style="flex-wrap:wrap;">
+    <input type="hidden" name="status" value="{{ status_filter }}">
+    {% if focus_filter %}<input type="hidden" name="focus" value="{{ focus_filter }}">{% endif %}
+    <input class="cp-input" type="search" name="q" value="{{ q }}" placeholder="{% translate 'PR, təchizatçı, sifariş, faktura…' %}">
+    <button class="cp-btn" type="submit">{% translate "Axtar" %}</button>
+  </form>
+</div>
+{% if focus_filter == FOCUS_INVOICE %}
+<p class="cp-meta mb-3">{% translate "Yalnız qəbul edilmiş və fakturalaşdırılmamış miqdarı olan alışlar." %}</p>
+{% elif focus_filter == FOCUS_RECEIPT %}
+<p class="cp-meta mb-3">{% translate "Mal qəbulu gözlənilən alışlar — faktura daxil etmək üçün hələ uyğun qəbul yoxdur." %}</p>
+{% endif %}
+
+<div class="cp-card p-card" style="overflow-x:auto;">
+  <table class="cp-table">
+    <thead>
+      <tr>
+        <th>{% translate "Alış" %}</th>
+        <th>{% translate "Təsdiq" %}</th>
+        <th>{% translate "Təsdiqlənən məbləğ" %}</th>
+        <th>{% translate "Tanınmış, ödənilməmiş öhdəlik" %}</th>
+        <th>{% translate "İcazə verilmiş qalıq" %}</th>
+        <th>{% translate "Növbəti addım" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in purchases %}
+      <tr>
+        <td>
+          <a href="{{ p.detail_url|with_from:request }}"><strong>{{ p.code }}</strong></a>
+          <div class="cp-meta">{{ p.purpose|truncatechars:80 }}</div>
+          <div class="cp-meta">{% for a in p.allocations %}{{ a.supplier_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+        </td>
+        <td>
+          {{ p.approvers|join:", " }}
+          <div class="cp-meta">{{ p.approved_at|date:"d.m.Y H:i" }}</div>
+        </td>
+        <td>{{ p.approved_total }} {{ p.currency }}</td>
+        <td>{{ p.open_payable_total }} {{ p.currency }}</td>
+        <td>{{ p.authority_available_total }} {{ p.currency }}</td>
+        <td>
+          {% for act in p.actions %}
+          <div>
+            {% if act.url %}<a href="{{ act.url }}">{{ act.label }}</a>{% else %}{{ act.label }}{% endif %}
+            <span class="cp-meta">· {{ act.context }} · {{ act.owner_label }}</span>
+          </div>
+          {% empty %}
+          <span class="cp-meta">{% translate "Tamamlanıb" %}</span>
+          {% endfor %}
+        </td>
+      </tr>
+      {% empty %}
+          <tr><td colspan="6" class="cp-meta">{% if status_filter == STATUS_OPEN and not q and not focus_filter %}{% translate "Açıq təsdiqlənmiş alış yoxdur." %}{% elif focus_filter == FOCUS_INVOICE and not q %}{% translate "Faktura gözləyən alış yoxdur." %}{% elif focus_filter == FOCUS_RECEIPT and not q %}{% translate "Mal qəbulu gözləyən alış yoxdur." %}{% else %}{% translate "Uyğun alış tapılmadı." %}{% endif %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "finance/base.html" %}
+{% load i18n %}
+{% block heading %}{% translate "Bildirişlər" %}{% endblock %}
+{% block content %}
+<div class="cp-card p-card">
+  <div class="flex gap-2" style="justify-content:space-between;align-items:center;flex-wrap:wrap;">
+    <div class="cp-section">{% translate "Son bildirişlər" %}</div>
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="action" value="mark_read">
+      <input type="hidden" name="all" value="1">
+      <button class="cp-btn-ghost" type="submit">{% translate "Hamısını oxunmuş say" %}</button>
+    </form>
+  </div>
+  <p class="cp-meta mt-2">{% translate "Bildirişi oxunmuş saymaq alışı siyahıdan silmir — təsdiqlənmiş alışlar «Təsdiqlənmiş alışlar» bölməsində qalır." %}</p>
+  <ul style="list-style:none;padding:0;margin-top:12px;">
+    {% for n in notifications %}
+    <li class="cp-list-row" style="align-items:center;gap:12px;{% if not n.is_read %}font-weight:600;{% endif %}">
+      {% if n.target_url %}
+      <a href="{{ n.target_url }}" style="flex:1;">{{ n.message }}</a>
+      {% else %}
+      <span style="flex:1;">{{ n.message }}</span>
+      {% endif %}
+      <span class="cp-meta">{{ n.created_at|date:"d.m.Y H:i" }}</span>
+      {% if not n.is_read %}
+      <form method="post">{% csrf_token %}
+        <input type="hidden" name="action" value="mark_read">
+        <input type="hidden" name="id" value="{{ n.pk }}">
+        <button class="cp-btn-ghost" type="submit">{% translate "Oxundu" %}</button>
+      </form>
+      {% endif %}
+    </li>
+    {% empty %}
+    <li class="cp-meta">{% translate "Bildiriş yoxdur." %}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

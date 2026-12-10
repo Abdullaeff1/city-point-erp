@@ -1,0 +1,157 @@
+{% extends "finance/base.html" %}
+{% load i18n l10n %}
+{% block heading %}{{ party.display_name }} — {% translate "Qaimələr" %}{% endblock %}
+{% block content %}
+<p class="cp-meta mb-3">
+  <a href="{% url 'finance:creditors' %}?view={{ view }}&period={{ period_label }}">{% translate "Kreditorlar siyahısına qayıt" %}</a>
+  · {% if view == "resmi" %}{% translate "Rəsmi" %}{% else %}{% translate "Faktiki" %}{% endif %}
+  · {{ period_label }}
+  · {{ row.official_label }}
+</p>
+
+<section class="cp-card p-card mb-4">
+  <h2 class="cp-section" style="margin-top:0;">{% translate "Dövr üzləşməsi" %}</h2>
+  <p class="mt-2">
+    {% translate "Dövrün əvvəli" %}: {{ row.opening|unlocalize }}
+    · {% translate "Dövr hesabı" %}: {{ row.period_charges|unlocalize }}
+    · {% translate "Ödəniş" %}: {{ row.period_payments|unlocalize }}
+    · {% translate "Qalıq" %}: <strong>{{ row.closing|unlocalize }}</strong>
+  </p>
+  {% if row.period_payment_details %}
+  <div class="cp-section mt-3">{% translate "Dövr ödənişləri (izah)" %}</div>
+  <table class="cp-table mt-2">
+    <thead>
+      <tr>
+        <th>{% translate "Ödəniş" %}</th>
+        <th>{% translate "Tarix" %}</th>
+        <th>{% translate "Məbləğ" %}</th>
+        <th>{% translate "Ref" %}</th>
+        <th>{% translate "Qaimə" %}</th>
+        <th>{% translate "Qaimə tarixi" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in row.period_payment_details %}
+      <tr>
+        <td>SPAY-{{ p.payment_id }}</td>
+        <td>{{ p.paid_at }}</td>
+        <td>{{ p.amount|unlocalize }}</td>
+        <td>{{ p.reference|default:"—" }}</td>
+        <td>
+          <a href="{% url 'finance:payable_detail' code=p.invoice_code %}">{{ p.invoice_code }}</a>
+          {% if p.prior_period_invoice %}<span class="cp-meta"> · {% translate "əvvəlki dövr qaiməsi" %}</span>{% endif %}
+        </td>
+        <td>{{ p.invoice_date }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if row.period_charge_details %}
+  <div class="cp-section mt-3">{% translate "Dövr hesabları" %}</div>
+  <ul class="cp-meta mt-2" style="padding-left:1.2rem;">
+    {% for c in row.period_charge_details %}
+    <li>{{ c.invoice_code }} · {{ c.invoice_date }} · {{ c.amount|unlocalize }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+{% if contracts %}
+<section class="cp-card p-card mb-4">
+  <h2 class="cp-section" style="margin-top:0;">{% translate "Müqavilələr" %}</h2>
+  <table class="cp-table mt-2">
+    <thead>
+      <tr>
+        <th>{% translate "Kod" %}</th>
+        <th>{% translate "Ad" %}</th>
+        <th>{% translate "Dəyər" %}</th>
+        <th>{% translate "İş" %}</th>
+        <th>{% translate "Kateqoriya" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in contracts %}
+      <tr>
+        <td>{{ c.code }}</td>
+        <td>{{ c.title|default:"—" }}</td>
+        <td>{% if c.value is not None %}{{ c.value|unlocalize }} {{ c.currency }}{% else %}{% translate "Göstərilməyib" %}{% endif %}</td>
+        <td>{{ c.work_label|default:"—" }}</td>
+        <td>{{ c.work_category|default:"—" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if row.work_breakdown or row.category_breakdown %}
+  <p class="cp-meta mt-2">
+    {% if row.work_breakdown %}{% translate "İş" %}: {{ row.work_breakdown|join:", " }}.{% endif %}
+    {% if row.category_breakdown %} {% translate "Kateqoriya" %}: {{ row.category_breakdown|join:", " }}.{% endif %}
+  </p>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="cp-card" style="padding:0;overflow:auto;">
+  <table class="cp-table">
+    <thead>
+      <tr>
+        <th>{% translate "№" %}</th>
+        <th>{% translate "VÖEN" %}</th>
+        <th>{% translate "Adı" %}</th>
+        <th>{% translate "Vəziyyəti" %}</th>
+        <th>{% translate "Qaimə tarixi" %}</th>
+        <th>{% translate "Qaimə seriyası" %}</th>
+        <th>{% translate "Qaimə nömrəsi" %}</th>
+        <th>{% translate "Qaimə/Akt növləri" %}</th>
+        <th>{% translate "Əsas qeyd" %}</th>
+        <th>{% translate "Əlavə qeyd" %}</th>
+        <th>{% translate "Malın ƏDV-siz ümumi dəyəri" %}</th>
+        <th>{% translate "Malın ƏDV məbləği" %}</th>
+        <th>{% translate "Yekun məbləğ" %}</th>
+        <th>{% translate "Avans Seriası" %}</th>
+        <th>{% translate "Avans Nömrəsi" %}</th>
+        <th>{% translate "Rəsmi" %}</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for q in qaimeler %}
+      <tr>
+        <td>{{ q.index }}</td>
+        <td>{{ q.voen }}</td>
+        <td><a href="{% url 'finance:payable_detail' code=q.code %}">{{ q.name }}</a></td>
+        <td>{{ q.source_status }}</td>
+        <td>{{ q.invoice_date }}</td>
+        <td>{{ q.qaima_series }}</td>
+        <td>{{ q.qaima_number }}</td>
+        <td>{{ q.qaima_akt_type }}</td>
+        <td>{{ q.main_note }}</td>
+        <td>{{ q.extra_note }}</td>
+        <td>{{ q.source_net_display }}</td>
+        <td>{{ q.source_vat_display }}</td>
+        <td>
+          {{ q.source_gross_display }}
+          {% if q.discrepancy %}<div class="cp-meta" style="color:var(--cp-danger);">{{ q.discrepancy.message }}</div>{% endif %}
+        </td>
+        <td>{{ q.advance_series }}</td>
+        <td>{{ q.advance_number }}</td>
+        <td>{% if q.is_official %}✓{% else %}—{% endif %}</td>
+        <td>
+          {% if can_mutate and not q.is_official %}
+          <form method="post" action="{% url 'finance:creditor_official_confirm' code=q.code %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{% url 'finance:creditor_detail' party_id=party.pk %}?view={{ view }}&period={{ period_label }}">
+            <button class="cp-btn" type="submit">{% translate "Rəsmi kimi təsdiqlə" %}</button>
+          </form>
+          {% elif q.is_official %}
+          <span class="cp-meta">{% translate "Təsdiqlənib" %}</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="17" class="cp-meta">{% translate "Qaimə yoxdur." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

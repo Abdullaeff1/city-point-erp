@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from calendar import monthrange
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from io import BytesIO
 
@@ -177,14 +177,22 @@ def trial_balance(
     elif year and not month and not as_of:
         period_start, period_end = _period_bounds(year, None)
 
-    totals: dict[str, dict] = {}
+    from apps.finance.subaccounts import account_code_as_of
 
-    def bucket_for(account) -> dict:
-        key = account.code
+    totals: dict[str, dict] = {}
+    # Closed-period / as-of reports keep the code valid at cutoff (renumber-safe).
+    code_as_of = as_of or period_end
+
+    def bucket_for(account, *, on_date: date | None = None) -> dict:
+        display_code = (
+            account_code_as_of(account, on_date or code_as_of)
+            if (on_date or code_as_of)
+            else account.code
+        )
         return totals.setdefault(
-            key,
+            display_code,
             {
-                "code": account.code,
+                "code": display_code,
                 "name": account.name,
                 "account_type": account.account_type,
                 "opening_debit": Decimal("0"),
@@ -196,7 +204,7 @@ def trial_balance(
 
     if period_start and period_end:
         for line in qs.filter(entry__entry_date__lt=period_start):
-            b = bucket_for(line.account)
+            b = bucket_for(line.account, on_date=period_start - timedelta(days=1))
             b["opening_debit"] += line.debit or Decimal("0")
             b["opening_credit"] += line.credit or Decimal("0")
         movement = qs.filter(
@@ -204,12 +212,15 @@ def trial_balance(
             entry__entry_date__lte=period_end,
         )
         for line in movement:
-            b = bucket_for(line.account)
+            b = bucket_for(line.account, on_date=line.entry.entry_date)
             b["debit"] += line.debit or Decimal("0")
             b["credit"] += line.credit or Decimal("0")
     else:
         for line in qs:
-            b = bucket_for(line.account)
+            b = bucket_for(
+                line.account,
+                on_date=as_of or line.entry.entry_date,
+            )
             b["debit"] += line.debit or Decimal("0")
             b["credit"] += line.credit or Decimal("0")
 
@@ -381,6 +392,9 @@ class AccountingService(Service):
 
     @classmethod
     def journal_from_invoice(cls, invoice, *, net=None, vat=None, posted: bool = False) -> JournalEntry:
+        from apps.billing.models import ChargeSource
+        from apps.finance.rent_ar import resolve_rent_ar_account_for_party
+
         seed_minimal_coa()
         source_ref = f"invoice:{invoice.pk}"
         existing = JournalEntry.objects.filter(source="billing.invoice", source_ref=source_ref).first()
@@ -390,6 +404,8 @@ class AccountingService(Service):
         vat = Decimal(vat if vat is not None else 0)
         # Prefer charge-linked lines for revenue split; fall back to single net credit.
         revenue_by_role: dict[str, Decimal] = {}
+        rent_net = Decimal("0")
+        other_net = Decimal("0")
         charge_net = Decimal("0")
         for ln in invoice.lines.select_related("charge").all():
             if (ln.description or "").startswith("ƏDV"):
@@ -402,18 +418,64 @@ class AccountingService(Service):
                 role = _revenue_role_for_charge_source(ln.charge.source)
             revenue_by_role[role] = revenue_by_role.get(role, Decimal("0")) + amt
             charge_net += amt
+            if ln.charge_id and ln.charge and ln.charge.source == ChargeSource.RENT:
+                rent_net += amt
+            elif role == "rent_revenue" and not (ln.charge_id and ln.charge):
+                # Unlinked fallback treated as rent bucket
+                rent_net += amt
+            else:
+                other_net += amt
         if not revenue_by_role:
             net = Decimal(net if net is not None else (total - vat))
             revenue_by_role["rent_revenue"] = net
             charge_net = net
+            rent_net = net
+            other_net = Decimal("0")
         elif net is not None and Decimal(net) != charge_net:
             # Keep explicit net override balanced on primary rent bucket if needed.
             diff = Decimal(net) - charge_net
             if diff != 0:
                 revenue_by_role["rent_revenue"] = revenue_by_role.get("rent_revenue", Decimal("0")) + diff
-        lines = [
-            {"account_code": code_for("ar"), "debit": total, "credit": 0, "memo": invoice.code},
-        ]
+                rent_net += diff
+        # Attribute VAT proportionally to rent vs other nets
+        rent_vat = Decimal("0")
+        other_vat = Decimal("0")
+        if vat > 0 and charge_net > 0:
+            rent_vat = (vat * rent_net / charge_net).quantize(Decimal("0.01"))
+            other_vat = vat - rent_vat
+        elif vat > 0 and rent_net > 0 and other_net == 0:
+            rent_vat = vat
+        elif vat > 0:
+            other_vat = vat
+
+        rent_ar_debit = rent_net + rent_vat
+        other_ar_debit = other_net + other_vat
+        default_ar = code_for("ar")
+        lines: list[dict] = []
+        if rent_ar_debit > 0:
+            rent_acct = resolve_rent_ar_account_for_party(invoice.party)
+            lines.append(
+                {
+                    "account_code": rent_acct.code,
+                    "debit": rent_ar_debit,
+                    "credit": 0,
+                    "memo": invoice.code,
+                }
+            )
+        if other_ar_debit > 0:
+            lines.append(
+                {
+                    "account_code": default_ar,
+                    "debit": other_ar_debit,
+                    "credit": 0,
+                    "memo": invoice.code,
+                }
+            )
+        if not lines:
+            # Zero invoice edge — keep prior shape
+            lines.append(
+                {"account_code": default_ar, "debit": total, "credit": 0, "memo": invoice.code}
+            )
         for role, amt in revenue_by_role.items():
             if amt == 0:
                 continue
@@ -454,6 +516,35 @@ class AccountingService(Service):
         inv = payment.invoice
         method = (payment.method or "bank").lower()
         cash_code = code_for("cash") if method == "cash" else code_for("bank")
+        # Clear the receivable accounts recorded on the invoice JE (rent subaccount etc.)
+        ar_credits: list[dict] = []
+        if inv is not None:
+            inv_je = JournalEntry.objects.filter(
+                source="billing.invoice", source_ref=f"invoice:{inv.pk}"
+            ).prefetch_related("lines__account").first()
+            if inv_je is not None:
+                debit_buckets: list[tuple[str, Decimal]] = []
+                for ln in inv_je.lines.all():
+                    d = ln.debit or Decimal("0")
+                    if d > 0:
+                        debit_buckets.append((ln.account.code, d))
+                total_debit = sum((d for _, d in debit_buckets), Decimal("0"))
+                if total_debit > 0 and debit_buckets:
+                    remaining = amount
+                    for i, (code, d) in enumerate(debit_buckets):
+                        if i == len(debit_buckets) - 1:
+                            share = remaining
+                        else:
+                            share = (amount * d / total_debit).quantize(Decimal("0.01"))
+                            remaining -= share
+                        if share:
+                            ar_credits.append(
+                                {"account_code": code, "debit": 0, "credit": share}
+                            )
+        if not ar_credits:
+            ar_credits = [
+                {"account_code": code_for("ar"), "debit": 0, "credit": amount},
+            ]
         return cls.post_journal(
             memo=f"Payment {inv.code if inv else payment.pk}",
             source="billing.payment",
@@ -461,7 +552,7 @@ class AccountingService(Service):
             entry_date=payment.paid_at or timezone.localdate(),
             lines=[
                 {"account_code": cash_code, "debit": amount, "credit": 0},
-                {"account_code": code_for("ar"), "debit": 0, "credit": amount},
+                *ar_credits,
             ],
             posted=posted,
         )

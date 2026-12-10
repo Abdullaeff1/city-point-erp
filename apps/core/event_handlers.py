@@ -452,6 +452,25 @@ def _approval_decided_notify(event: bus.DomainEvent) -> None:
     )
 
 
+def _commitment_approved_accountant_notify(event: bus.DomainEvent) -> None:
+    """Management approved a priced purchase commitment → Accountant work queue pointer.
+
+    The Finance queue itself is derived from the approval; this notification only
+    points at it. Idempotent per (approval, accountant); runs inside the decision
+    transaction so a rolled-back approval leaves no notification.
+    """
+    if event.payload.get("workflow_code") != "procurement.commitment":
+        return
+    if event.payload.get("status") != "approved":
+        return
+    approval_id = event.payload.get("approval_id")
+    if not approval_id:
+        return
+    from apps.finance.approved_purchases import notify_accountants_of_approved_commitment
+
+    notify_accountants_of_approved_commitment(approval_id)
+
+
 def _po_received_notify(event: bus.DomainEvent) -> None:
     """Notify PR requester of a genuine receipt occurrence (keyed by operation)."""
     po_id = event.payload.get("po_id")
@@ -537,6 +556,7 @@ def register_default_handlers() -> None:
     bus.subscribe(bus.LEASE_ACTIVATED, _lease_activated_notify)
     bus.subscribe(bus.APPROVAL_REQUESTED, _approval_requested_notify)
     bus.subscribe(bus.APPROVAL_DECIDED, _approval_decided_notify)
+    bus.subscribe(bus.APPROVAL_DECIDED, _commitment_approved_accountant_notify)
     bus.subscribe(bus.PO_RECEIVED, _po_received_notify)
     bus.subscribe(bus.PURCHASE_APPROVED, _purchase_approved_notify)
     _registered = True

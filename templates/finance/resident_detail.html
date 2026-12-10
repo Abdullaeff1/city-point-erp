@@ -1,0 +1,133 @@
+{% extends "finance/base.html" %}
+{% load i18n %}
+{% block heading %}{{ row.name }}{% endblock %}
+{% block content %}
+<p class="cp-meta mb-3">
+  <a href="{% url 'finance:residents' %}">{% translate "Rezidentlər siyahısına qayıt" %}</a>
+</p>
+
+<section class="cp-card p-card mb-4">
+  <h2 class="cp-section" style="margin-top:0;">{% translate "Şirkət" %}</h2>
+  <dl class="fin-resident-dl">
+    <div><dt>{% translate "Şirkətin adı" %}</dt><dd>{{ row.name }}</dd></div>
+    <div><dt>{% translate "VÖEN" %}</dt><dd>{{ row.voen_display }}</dd></div>
+  </dl>
+</section>
+
+<section class="cp-card p-card mb-4" id="rent-ar">
+  <h2 class="cp-section" style="margin-top:0;">{% translate "İcarə üzrə subhesab" %}</h2>
+  <p class="cp-meta mb-2">
+    {% translate "Bir dəfə seçilir; gələcək icarə postinqləri bu hesabı (account ID) istifadə edir. Hierarchy «Hesablar»da idarə olunur." %}
+  </p>
+  {% if company.rent_ar_account %}
+  <p class="mb-2">
+    <strong>{{ company.rent_ar_account.code }}</strong> — {{ company.rent_ar_account.name }}
+  </p>
+  {% else %}
+  <p class="cp-meta mb-2" style="color:#b45309;">
+    {% translate "Təyin olunmayıb — icarə fakturası təsdiqindən əvvəl seçin." %}
+  </p>
+  {% endif %}
+  {% if can_mutate %}
+  <form method="post" class="flex gap-2" style="flex-wrap:wrap;align-items:flex-end;">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="assign_rent_ar">
+    <label>
+      <span class="cp-meta">{% translate "214 alt hesab" %}</span>
+      <select class="cp-input mt-1" name="account_id" required>
+        <option value="">{% translate "Seçin…" %}</option>
+        {% for a in rent_ar_choices %}
+        <option value="{{ a.pk }}" {% if company.rent_ar_account_id == a.pk %}selected{% endif %}>
+          {{ a.code }} — {{ a.name }}
+        </option>
+        {% endfor %}
+      </select>
+    </label>
+    <button class="cp-btn" type="submit">{% translate "Saxla" %}</button>
+  </form>
+  {% if not rent_ar_choices %}
+  <p class="cp-meta mt-2">
+    {% translate "Aktiv 214 subhesabı yoxdur." %}
+    <a href="{% url 'finance:accounts' %}?parent=214">{% translate "Hesablarda yarat" %}</a>
+  </p>
+  {% endif %}
+  {% endif %}
+</section>
+
+<section class="cp-card p-card mb-4">
+  <h2 class="cp-section" style="margin-top:0;">{% translate "Cari müqavilələr" %}</h2>
+  {% if row.current_leases %}
+  <table class="cp-table">
+    <thead>
+      <tr>
+        <th>{% translate "Müqavilə №" %}</th>
+        <th>{% translate "Müqavilə dəyəri" %}</th>
+        <th>{% translate "Müqavilə müddəti" %}</th>
+        <th>{% translate "İcarə sahəsi" %}</th>
+        <th>{% translate "Status" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for lease in row.current_leases %}
+      <tr>
+        <td>{{ lease.code }}</td>
+        <td>
+          <div>{{ lease.amount_label }}: {{ lease.monthly_rent.display }}</div>
+          <div class="cp-meta">{{ lease.service_label }}: {{ lease.monthly_service_charge.display }}</div>
+        </td>
+        <td>
+          {{ lease.term_display }}
+          {% if lease.space_label %}<div class="cp-meta">{{ lease.space_label }}</div>{% endif %}
+        </td>
+        <td>{{ lease.area_display }}</td>
+        <td>{{ lease.status_display }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="cp-meta" style="margin:0;">{{ row.no_contract_label }}</p>
+  {% endif %}
+</section>
+
+{% if row.previous_leases %}
+<section class="cp-card p-card mb-4">
+  <h2 class="cp-section" style="margin-top:0;">{% translate "Əvvəlki müqavilələr" %}</h2>
+  <table class="cp-table">
+    <thead>
+      <tr>
+        <th>{% translate "Müqavilə №" %}</th>
+        <th>{% translate "Müqavilə dəyəri" %}</th>
+        <th>{% translate "Müqavilə müddəti" %}</th>
+        <th>{% translate "İcarə sahəsi" %}</th>
+        <th>{% translate "Status" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for lease in row.previous_leases %}
+      <tr>
+        <td>{{ lease.code }}</td>
+        <td>
+          <div>{{ lease.amount_label }}: {{ lease.monthly_rent.display }}</div>
+          <div class="cp-meta">{{ lease.service_label }}: {{ lease.monthly_service_charge.display }}</div>
+        </td>
+        <td>
+          {{ lease.term_display }}
+          {% if lease.space_label %}<div class="cp-meta">{{ lease.space_label }}</div>{% endif %}
+        </td>
+        <td>{{ lease.area_display }}</td>
+        <td>{{ lease.status_display }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+<style>
+  .fin-resident-dl { display:grid; gap:10px 24px; margin:0; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); }
+  .fin-resident-dl div { margin:0; }
+  .fin-resident-dl dt { margin:0; font-size:12px; color:var(--cp-muted); }
+  .fin-resident-dl dd { margin:2px 0 0; font-weight:600; }
+</style>
+{% endblock %}

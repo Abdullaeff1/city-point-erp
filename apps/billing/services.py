@@ -115,6 +115,21 @@ def confirm_invoice(invoice: Invoice, *, actor=None) -> Invoice:
     """DRAFT → ISSUED; create unposted JE."""
     if invoice.status != InvoiceStatus.DRAFT:
         raise DomainError("Yalnız draft faktura təsdiqlənə bilər.")
+    from apps.accounting.services import AccountingService
+    from apps.billing.models import ChargeSource
+    from apps.finance.rent_ar import resolve_rent_ar_account_for_party
+
+    # Preflight: rezident + icarə sətiri → subhesab təyinatı (status dəyişməzdən əvvəl)
+    from apps.finance.rent_ar import company_for_party
+
+    has_rent = any(
+        ln.charge_id and ln.charge and ln.charge.source == ChargeSource.RENT
+        for ln in invoice.lines.select_related("charge").all()
+        if not (ln.description or "").startswith("ƏDV")
+    )
+    if has_rent and company_for_party(invoice.party) is not None:
+        resolve_rent_ar_account_for_party(invoice.party)
+
     issue = timezone.localdate()
     invoice.status = InvoiceStatus.ISSUED
     invoice.issue_date = issue
@@ -124,7 +139,6 @@ def confirm_invoice(invoice: Invoice, *, actor=None) -> Invoice:
     vat_lines = [ln for ln in invoice.lines.all() if (ln.description or "").startswith("ƏDV")]
     vat = sum((ln.amount for ln in vat_lines), Decimal("0"))
     net = (invoice.total or Decimal("0")) - vat
-    from apps.accounting.services import AccountingService
 
     try:
         AccountingService.journal_from_invoice(invoice, net=net, vat=vat, posted=False)
@@ -373,7 +387,8 @@ def void_invoice(invoice: Invoice, *, actor=None) -> Invoice:
 
     Charge.objects.filter(invoice=invoice).update(invoice=None)
     invoice.status = InvoiceStatus.VOID
-    invoice.save(update_fields=["status"])
+    invoice.voided_at = timezone.now()
+    invoice.save(update_fields=["status", "voided_at"])
     return invoice
 
 

@@ -1,56 +1,152 @@
 {% extends "finance/base.html" %}
-{% load i18n %}
-{% block heading %}{% translate "Maliyyə paneli" %}{% endblock %}
+{% load i18n static cp_nav %}
+{% block heading %}{% translate "Maliyyə" %}{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/cp-finance.css' %}">
+{% endblock %}
 {% block content %}
-<p class="cp-meta mb-3">{% translate "Tarix" %}: {{ as_of|date:"Y-m-d" }} · AZN</p>
+<div class="cp-fin-desk">
 
-<div class="cp-section mb-2">{% translate "İş növbəsi" %}</div>
-<div class="flex gap-3 mb-4" style="flex-wrap:wrap;" role="list">
-  {% for item in queue %}
-  <a class="cp-card p-card cp-card-link" href="{{ item.url }}" style="min-width:148px;flex:1 1 148px;" role="listitem">
-    <div class="cp-meta">{{ item.label }}</div>
-    <div class="cp-metric mt-2">{{ item.count }}</div>
-  </a>
-  {% endfor %}
-</div>
-
-<div class="cp-section mb-2">{% translate "Göstəricilər" %}</div>
-<div class="flex gap-3 mb-4" style="flex-wrap:wrap;" role="list">
-  {% for item in indicators %}
-    {% if item.url %}
-    <a class="cp-card p-card cp-card-link" href="{{ item.url }}" style="min-width:148px;flex:1 1 148px;" role="listitem">
-    {% else %}
-    <div class="cp-card p-card" style="min-width:148px;flex:1 1 148px;" role="listitem">
-    {% endif %}
-      <div class="cp-meta">{{ item.label }}</div>
-      <div class="cp-metric mt-2">{{ item.value }}</div>
-      {% if item.meta %}<div class="cp-meta mt-2">{{ item.meta }}</div>{% endif %}
-    {% if item.url %}</a>{% else %}</div>{% endif %}
-  {% endfor %}
-</div>
-
-<div class="cp-card p-card">
-  <div class="cp-section">{% translate "Tez keçidlər" %}</div>
-  <div class="flex gap-2" style="flex-wrap:wrap;margin-top:12px;">
-    {% if can_mutate %}
-    <a class="cp-btn" href="{% url 'finance:charges' %}">{% translate "Charge → faktura" %}</a>
-    <a class="cp-btn" href="{% url 'finance:payable_create' %}">{% translate "Podratçı fakturası" %}</a>
-    {% endif %}
-    <a class="cp-btn" href="{% url 'finance:aging' %}">{% translate "Aging" %}</a>
-    <a class="cp-btn" href="{% url 'finance:trial_balance' %}">{% translate "Trial balance" %}</a>
-    <a class="cp-btn" href="{% url 'finance:journals' %}">{% translate "Jurnal" %}</a>
-    <a class="cp-btn" href="{% url 'finance:periods' %}">{% translate "Dövr bağla" %}</a>
+  <div class="cp-fin-toolbar">
+    <div>
+      <p class="cp-fin-kicker">{% translate "Hansı iş indi mənimdir və növbəti addım nədir?" %}</p>
+      <h2 class="cp-fin-title">{% translate "Maliyyə" %}</h2>
+    </div>
+    <div class="cp-fin-toolbar-actions">
+      {% if can_mutate %}
+      <a class="cp-btn" href="{% url 'finance:charges' %}">{% translate "Faktura yarat" %}</a>
+      <a class="cp-btn-ghost" href="{% url 'finance:payable_create' %}">{% translate "Podratçı fakturası" %}</a>
+      {% endif %}
+      <a class="cp-btn-ghost" href="{% url 'finance:journals' %}">{% translate "Jurnal" %}</a>
+      <a class="cp-btn-ghost" href="{% url 'finance:trial_balance' %}">{% translate "Trial balance" %}</a>
+      <a class="cp-btn-ghost" href="{% url 'finance:periods' %}">{% translate "Dövrlər" %}</a>
+    </div>
   </div>
-  <p class="cp-meta mt-3">
-    {% translate "A.5: invoice ayın 1–5; due 30 gün; ƏDV net+VAT+gross; cərimə əl ilə." %}
-    {% if in_invoice_window %}
-      · <strong>{% translate "Invoice pəncərəsi açıq" %}</strong>
-    {% else %}
-      · {% translate "Invoice pəncərəsi bağlı (1–5)" %}
-    {% endif %}
-    {% if unbilled_count %}
-      · <a href="{% url 'finance:charges' %}">{% translate "Fakturasız charge" %}: {{ unbilled_count }}</a>
-    {% endif %}
+
+  <p class="cp-fin-meta">{% translate "Tarix" %}: {{ as_of|date:"Y-m-d" }} · AZN</p>
+
+  <div class="cp-fin-section-label">{% translate "İndi mənim işim" %}</div>
+  <div class="cp-fin-cards" role="list" aria-label="{% translate 'Mühasib növbələri' %}">
+    {% for item in mine_queues %}
+    <a class="cp-fin-card" href="{{ item.url|with_from:request }}" role="listitem">
+      <span class="cp-fin-dot {{ item.dot }}" aria-hidden="true"></span>
+      {{ item.label }}
+      <b>{{ item.count }}</b>
+      <span class="cp-fin-unit">{{ item.unit }}</span>
+    </a>
+    {% endfor %}
+  </div>
+
+  <div class="cp-fin-section-label">{% translate "Başqasının işi" %}</div>
+  <div class="cp-fin-cards cp-fin-cards-waiting" role="list" aria-label="{% translate 'Gözləmə növbələri' %}">
+    {% for item in waiting_queues %}
+    <a class="cp-fin-card" href="{{ item.url|with_from:request }}" role="listitem">
+      <span class="cp-fin-dot {{ item.dot }}" aria-hidden="true"></span>
+      {{ item.label }}
+      <b>{{ item.count }}</b>
+      <span class="cp-fin-unit">{{ item.unit }}</span>
+    </a>
+    {% endfor %}
+  </div>
+
+  <p class="cp-fin-note">
+    {% translate "Təsdiqlənmiş alışlar" %}:
+    <a href="{{ approved_purchases_url|with_from:request }}"><strong>{{ approved_open_count }}</strong> {% translate "açıq alış" %}</a>
+    · {% translate "Tam izləmə növbəsi; «Faktura gözlənilir» yalnız qəbul edilmiş miqdar üçündür." %}
   </p>
+
+  <div class="cp-fin-layout">
+    <div class="cp-fin-panel">
+      <div class="cp-fin-panel-bar">
+        <h3>{% translate "Növbəti işlər" %}</h3>
+          <a class="cp-fin-link" href="{{ approved_purchases_url|with_from:request }}">{% translate "Təsdiqlənmiş alışlar" %}</a>
+      </div>
+      <div class="cp-fin-scroll">
+        {% if work_items %}
+        <table class="cp-fin-table">
+          <thead>
+            <tr>
+              <th>{% translate "Qeyd" %}</th>
+              <th>{% translate "Tərəf" %}</th>
+              <th>{% translate "Səbəb" %}</th>
+              <th>{% translate "Növbəti" %}</th>
+              <th>{% translate "Əməliyyat" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in work_items %}
+            <tr>
+              <td>
+                <span class="cp-fin-name">{{ row.record }}</span>
+              </td>
+              <td><small>{{ row.party }}</small></td>
+              <td>{{ row.reason }}</td>
+              <td>{{ row.actor }}</td>
+              <td class="cp-fin-row-action">
+                <a class="cp-fin-name" href="{{ row.action_url }}"><strong>{{ row.action_label }}</strong></a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <p class="cp-fin-empty">{% translate "İndi diqqət tələb edən iş yoxdur." %}</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="cp-fin-side">
+      {% if recent_notifications %}
+      <div class="cp-fin-panel">
+        <div class="cp-fin-panel-bar">
+          <h3>{% translate "Son bildirişlər" %}</h3>
+          <a class="cp-fin-link" href="{% url 'finance:notifications' %}">{% translate "Hamısı" %}</a>
+        </div>
+        <ul class="cp-fin-notes">
+          {% for n in recent_notifications %}
+          <li {% if not n.is_read %}class="is-unread"{% endif %}>
+            {% if n.target_url %}<a href="{{ n.target_url }}">{{ n.message }}</a>{% else %}<span>{{ n.message }}</span>{% endif %}
+            <span class="cp-fin-muted">{{ n.created_at|date:"d.m H:i" }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      <div class="cp-fin-panel">
+        <div class="cp-fin-panel-bar">
+          <h3>{% translate "Qalıqlar" %}</h3>
+        </div>
+        <div class="cp-fin-balances" role="list">
+          {% for item in indicators %}
+            {% if item.url %}
+            <a class="cp-fin-balance" href="{{ item.url }}" role="listitem">
+            {% else %}
+            <div class="cp-fin-balance" role="listitem">
+            {% endif %}
+              <span class="cp-fin-muted">{{ item.label }}</span>
+              <strong>{{ item.value }}</strong>
+              {% if item.meta %}<span class="cp-fin-muted">{{ item.meta }}</span>{% endif %}
+            {% if item.url %}</a>{% else %}</div>{% endif %}
+          {% endfor %}
+        </div>
+        <div class="cp-fin-quick">
+          <a href="{% url 'finance:invoices' %}">{% translate "Çıxış fakturaları" %}</a>
+          <a href="{% url 'finance:payments' %}">{% translate "Ödənişlər" %}</a>
+          <a href="{% url 'finance:payables' %}">{% translate "Podratçı fakturaları" %}</a>
+          <a href="{% url 'finance:aging' %}">{% translate "Aging" %}</a>
+        </div>
+        {% if in_invoice_window or unbilled_count %}
+        <p class="cp-fin-muted" style="margin-top:12px;">
+          {% if in_invoice_window %}{% translate "Faktura pəncərəsi açıq (ayın 1–5)." %}{% else %}{% translate "Faktura pəncərəsi bağlı." %}{% endif %}
+          {% if unbilled_count %}
+          · <a href="{% url 'finance:charges' %}">{% translate "Fakturasız hesablama" %}: {{ unbilled_count }}</a>
+          {% endif %}
+        </p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
 </div>
 {% endblock %}

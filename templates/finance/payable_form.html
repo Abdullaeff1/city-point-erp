@@ -1,6 +1,7 @@
 {% extends "finance/base.html" %}
-{% load i18n %}
+{% load i18n l10n %}
 {% block heading %}{% translate "Yeni podratçı fakturası" %}{% endblock %}
+{% block back_trail %}{% if from_purchase %} · <a href="{% url 'finance:approved_purchase_detail' code=from_purchase %}">{% translate "Təsdiqlənmiş alış" %}: {{ from_purchase }}</a>{% endif %}{% endblock %}
 {% block content %}
 {% if not can_mutate %}
 <p class="cp-meta">{% translate "Yaratmaq icazəsi yoxdur." %}</p>
@@ -13,7 +14,7 @@
       <select class="cp-input mt-1" name="supplier_party" required>
         <option value="">—</option>
         {% for s in suppliers %}
-        <option value="{{ s.pk }}">{{ s.display_name }}</option>
+        <option value="{{ s.pk }}" {% if preselect_supplier == s.pk %}selected{% endif %}>{{ s.display_name }}</option>
         {% endfor %}
       </select>
     </label>
@@ -46,15 +47,15 @@
     <tbody>
       {% for ln in po_lines %}
       <tr>
-        <td><input type="checkbox" name="selected_po_line" value="{{ ln.pk }}"></td>
+        <td><input type="checkbox" name="selected_po_line" value="{{ ln.pk }}" {% if preselect_po %}checked{% endif %}></td>
         <td>
           <input type="hidden" name="row_po_line_id" value="{{ ln.pk }}">
           {{ ln.po.code }} · {{ ln.description }}
         </td>
         <td>{{ ln.qty }}</td>
         <td>{{ ln.received_qty }}</td>
-        <td><input class="cp-input" name="qty_invoiced" value="{{ ln.received_qty }}"></td>
-        <td><input class="cp-input" name="unit_price" value="{{ ln.unit_price }}"></td>
+        <td><input class="cp-input" name="qty_invoiced" value="{{ ln.received_qty|unlocalize }}"></td>
+        <td><input class="cp-input" name="unit_price" value="{{ ln.unit_price|unlocalize }}"></td>
       </tr>
       {% empty %}
       <tr><td colspan="6" class="cp-meta">{% translate "Qəbulu olan PO sətir yoxdur" %}</td></tr>
@@ -62,8 +63,40 @@
     </tbody>
   </table>
   </div>
+  <div class="cp-section mt-4">{% translate "Qaimə mənbə məlumatları" %}</div>
+  <p class="cp-meta">{% translate "VÖEN podratçı kartından oxunur. Məbləğlər 4 onluq dəqiqlikdə; boş sahə «göstərilməyib», 0 isə sıfırdır." %}</p>
+  <div class="flex gap-3 mt-2" style="flex-wrap:wrap;">
+    <label style="flex:1 1 120px;"><span class="cp-meta">{% translate "Qaimə seriyası" %}</span><input class="cp-input mt-1" name="qaima_series"></label>
+    <label style="flex:1 1 120px;"><span class="cp-meta">{% translate "Qaimə nömrəsi" %}</span><input class="cp-input mt-1" name="qaima_number" placeholder="{% translate 'Boşdursa faktura №' %}"></label>
+    <label style="flex:1 1 140px;"><span class="cp-meta">{% translate "Qaimə/Akt növləri" %}</span><input class="cp-input mt-1" name="qaima_akt_type"></label>
+    <label style="flex:1 1 140px;"><span class="cp-meta">{% translate "Vəziyyəti (mənbə)" %}</span><input class="cp-input mt-1" name="source_status" placeholder="{% translate 'məs. Təsdiqləndi' %}"></label>
+    <label style="flex:1 1 120px;"><span class="cp-meta">{% translate "Malın ƏDV-siz ümumi dəyəri" %}</span><input class="cp-input mt-1" name="source_net" inputmode="decimal"></label>
+    <label style="flex:1 1 120px;"><span class="cp-meta">{% translate "Malın ƏDV məbləği" %}</span><input class="cp-input mt-1" name="source_vat" inputmode="decimal"></label>
+    <label style="flex:1 1 120px;"><span class="cp-meta">{% translate "Yekun məbləğ" %}</span><input class="cp-input mt-1" name="source_gross" inputmode="decimal"></label>
+    <label style="flex:1 1 120px;"><span class="cp-meta">{% translate "Avans Seriası" %}</span><input class="cp-input mt-1" name="advance_series"></label>
+    <label style="flex:1 1 120px;"><span class="cp-meta">{% translate "Avans Nömrəsi" %}</span><input class="cp-input mt-1" name="advance_number"></label>
+    <label style="flex:1 1 160px;"><span class="cp-meta">{% translate "İş" %}</span><input class="cp-input mt-1" name="work_label"></label>
+    <label style="flex:1 1 140px;"><span class="cp-meta">{% translate "Kateqoriya" %}</span><input class="cp-input mt-1" name="work_category"></label>
+    <label style="flex:1 1 180px;">
+      <span class="cp-meta">{% translate "Müqavilə" %}</span>
+      <select class="cp-input mt-1" name="contract_id">
+        <option value="">—</option>
+        {% for c in contracts %}
+        <option value="{{ c.pk }}">{{ c.supplier_party.display_name }} · {{ c.code }}{% if c.value is not None %} · {{ c.value }}{% endif %}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </div>
   <label class="mt-3" style="display:block;">
-    <span class="cp-meta">{% translate "Qeyd" %}</span>
+    <span class="cp-meta">{% translate "Əsas qeyd" %}</span>
+    <input class="cp-input mt-1" name="main_note">
+  </label>
+  <label class="mt-2" style="display:block;">
+    <span class="cp-meta">{% translate "Əlavə qeyd" %}</span>
+    <input class="cp-input mt-1" name="extra_note">
+  </label>
+  <label class="mt-2" style="display:block;">
+    <span class="cp-meta">{% translate "Qeyd (legacy)" %}</span>
     <input class="cp-input mt-1" name="notes">
   </label>
   <button class="cp-btn mt-3" type="submit">{% translate "Yadda saxla (draft)" %}</button>

@@ -89,6 +89,15 @@ class ResidentCompany(models.Model):
     bank_currency = models.CharField(
         max_length=8, blank=True, default="AZN", verbose_name=_("Hesab valyutası")
     )
+    # İcarə AR subhesabı (214.*) — account_id ilə sabit; kod dəyişəndə təyinat qalır
+    rent_ar_account = models.ForeignKey(
+        "accounting.Account",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="rent_ar_residents",
+        verbose_name=_("İcarə üzrə subhesab"),
+    )
 
     contract_start = models.DateField(null=True, blank=True)
     contract_end = models.DateField(null=True, blank=True)

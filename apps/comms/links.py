@@ -10,6 +10,73 @@ from apps.tickets.models import Ticket
 
 TICKET_CODE_RE = re.compile(r"\bTK-\d+\b")
 
+_VISITOR_EVENT_PREFIXES = (
+    "visitor.id_held_overdue.",
+    "visitor.checkout_overdue.",
+    "visitor.return_pending.",
+    "visitor.id_returned.",
+    "visitor.checked_in.",
+    "visitor.checked_out.",
+)
+
+
+def _visitor_event_visit_id(event_key: str) -> int | None:
+    """Stable visit pk from visitor.* event keys — never FIN/card numbers."""
+    key = event_key or ""
+    for prefix in _VISITOR_EVENT_PREFIXES:
+        if not key.startswith(prefix):
+            continue
+        head = key[len(prefix) :].split(".", 1)[0]
+        if head.isdecimal():
+            return int(head)
+        return None
+    return None
+
+
+def guest_visit_alert_url(visit_id: int | None, *, namespace: str) -> str:
+    """Deep-link a guest alert to the role queue with ``visit=`` focus.
+
+    Status follows the visit's current state so a resolved alert does not open
+    an undifferentiated overdue list or another guest's row. URLs never include
+    ID document or card numbers.
+    """
+    from apps.reception.models import GuestVisit, VisitStatus
+
+    if namespace == "portal":
+        base = reverse("portal:guests")
+        if not visit_id:
+            return base
+        visit = GuestVisit.objects.filter(pk=visit_id).only("status").first()
+        if visit is None:
+            return base
+        if visit.status == VisitStatus.INSIDE:
+            return f"{base}?overdue=1&visit={visit.pk}"
+        return f"{base}?visit={visit.pk}"
+
+    if namespace == "security":
+        base = reverse("security:guests")
+    elif namespace == "erp":
+        base = reverse("erp:reception")
+    else:
+        return ""
+
+    if not visit_id:
+        return f"{base}?status=inside_overdue"
+
+    visit = GuestVisit.objects.filter(pk=visit_id).only("status").first()
+    if visit is None:
+        return f"{base}?status=inside_overdue"
+
+    if visit.status == VisitStatus.INSIDE:
+        status = "inside_overdue"
+    elif visit.status == VisitStatus.RETURN_PENDING:
+        status = "id_pending"
+    elif visit.status == VisitStatus.LEFT:
+        status = "checked_out"
+    else:
+        return f"{base}?visit={visit.pk}"
+    return f"{base}?status={status}&visit={visit.pk}"
+
 
 def user_notifications(user, *, namespace: str, limit: int | None = 100, company_ids=None, unread_only=False):
     queryset = Notification.objects.filter(user=user)
@@ -149,6 +216,39 @@ def notification_target_url(note, ticket, user, namespace: str, *, company_ids=N
         return ""
 
     key = (getattr(note, "event_key", None) or "").strip()
+    if key.startswith("finance.approved_purchase."):
+        # finance.approved_purchase.{approval_id}.{user_id} → exact purchase in Finance.
+        from apps.accounts.models import Role as _FinanceRole
+
+        if namespace != "finance" or getattr(user, "role", None) != _FinanceRole.ACCOUNTANT:
+            return ""
+        parts = key.split(".")
+        try:
+            approval_id = int(parts[2]) if len(parts) >= 4 else None
+        except (TypeError, ValueError):
+            approval_id = None
+        from apps.workflows.models import ApprovalRequest
+
+        req = ApprovalRequest.objects.filter(pk=approval_id).first() if approval_id else None
+        pr_code = ((req.payload or {}).get("code") if req is not None else "") or ""
+        if pr_code:
+            return reverse("finance:approved_purchase_detail", kwargs={"code": pr_code})
+        return reverse("finance:approved_purchases")
+    if key.startswith("crm.lead.new.") and namespace == "erp":
+        # crm.lead.new.{lead_id} → exact lead; re-check CRM access at click time.
+        from apps.crm.access import can_view_crm
+        from apps.crm.models import Lead
+
+        if not can_view_crm(user):
+            return ""
+        parts = key.split(".")
+        try:
+            lead_id = int(parts[3]) if len(parts) >= 4 else None
+        except (TypeError, ValueError):
+            lead_id = None
+        if lead_id and Lead.objects.filter(pk=lead_id).exists():
+            return reverse("erp:crm_lead_detail", kwargs={"pk": lead_id})
+        return ""
     if key.startswith("payment.evidence.") and namespace != "portal":
         from apps.accounts.models import Role
 
@@ -273,22 +373,17 @@ def notification_target_url(note, ticket, user, namespace: str, *, company_ids=N
     if key.startswith("visitor.checked_in.") and namespace == "portal":
         return reverse("portal:guests")
     if key.startswith("visitor.checkout_overdue.") and namespace == "portal":
-        parts = key[len("visitor.checkout_overdue.") :].split(".")
-        visit_id = parts[0] if parts and parts[0].isdecimal() else ""
-        if visit_id:
-            return f"{reverse('portal:guests')}?overdue=1"
-        return reverse("portal:guests")
+        visit_id = _visitor_event_visit_id(key)
+        return guest_visit_alert_url(visit_id, namespace="portal")
     if key.startswith("visitor.id_held_overdue."):
         # Reception owns physical ID return; Security gets operational visibility.
-        if namespace == "security":
-            return f"{reverse('security:guests')}?status=inside_overdue"
-        if namespace == "erp":
-            return f"{reverse('erp:reception')}?status=inside_overdue"
+        visit_id = _visitor_event_visit_id(key)
+        if namespace in {"security", "erp"}:
+            return guest_visit_alert_url(visit_id, namespace=namespace)
     if key.startswith("visitor.return_pending.") or key.startswith("visitor.id_returned."):
-        if namespace == "security":
-            return f"{reverse('security:guests')}?status=id_pending"
-        if namespace == "erp":
-            return f"{reverse('erp:reception')}?status=id_pending"
+        visit_id = _visitor_event_visit_id(key)
+        if namespace in {"security", "erp"}:
+            return guest_visit_alert_url(visit_id, namespace=namespace)
 
     if namespace != "security":
         return ""

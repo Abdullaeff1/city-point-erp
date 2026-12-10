@@ -244,6 +244,8 @@ class SupplierInvoiceService(Service):
         notes: str = "",
         lines: list[dict],
         actor=None,
+        qaima_fields: dict | None = None,
+        contract=None,
     ) -> SupplierInvoice:
         cls.require(supplier_party is not None, _("Podratçı seçilməlidir."))
         no = (supplier_invoice_no or "").strip()
@@ -253,6 +255,7 @@ class SupplierInvoiceService(Service):
         ).exists():
             raise DomainError(_("Bu podratçı üçün eyni faktura № artıq var."))
         cls.require(bool(lines), _("Ən azı bir sətir lazımdır."))
+        qf = dict(qaima_fields or {})
         inv = SupplierInvoice.objects.create(
             code=next_supplier_invoice_code(),
             supplier_party=supplier_party,
@@ -262,6 +265,20 @@ class SupplierInvoiceService(Service):
             status=SupplierInvoiceStatus.DRAFT,
             notes=notes or "",
             created_by=actor if getattr(actor, "is_authenticated", False) else None,
+            contract=contract,
+            qaima_series=(qf.get("qaima_series") or "")[:64],
+            qaima_number=(qf.get("qaima_number") or "")[:64],
+            qaima_akt_type=(qf.get("qaima_akt_type") or "")[:120],
+            source_status=(qf.get("source_status") or "")[:64],
+            main_note=qf.get("main_note") or "",
+            extra_note=qf.get("extra_note") or "",
+            source_net=qf.get("source_net"),
+            source_vat=qf.get("source_vat"),
+            source_gross=qf.get("source_gross"),
+            advance_series=(qf.get("advance_series") or "")[:64],
+            advance_number=(qf.get("advance_number") or "")[:64],
+            work_label=(qf.get("work_label") or "")[:200],
+            work_category=(qf.get("work_category") or "")[:120],
         )
         for row in lines:
             po_line = row.get("po_line") or POLine.objects.get(pk=row["po_line_id"])
@@ -275,6 +292,85 @@ class SupplierInvoiceService(Service):
                 unit_price=_q(row.get("unit_price", po_line.unit_price)),
                 tax_rate=_q(row.get("tax_rate", 0)),
             )
+        return inv
+
+    @classmethod
+    def can_edit_qaima_source(cls, invoice: SupplierInvoice) -> bool:
+        """Source/qaimə fields editable only before recognition / payment / posted JE."""
+        if invoice.status in (
+            SupplierInvoiceStatus.RECOGNIZED,
+            SupplierInvoiceStatus.VOID,
+        ):
+            return False
+        if invoice.payments.exists():
+            return False
+        je = invoice.journal_entry
+        if je is not None and je.posted:
+            return False
+        return invoice.status in (
+            SupplierInvoiceStatus.DRAFT,
+            SupplierInvoiceStatus.HOLD,
+            SupplierInvoiceStatus.MATCHED,
+        )
+
+    @classmethod
+    @transaction.atomic
+    def update_qaima_source(
+        cls,
+        invoice: SupplierInvoice,
+        *,
+        actor=None,
+        contract=None,
+        clear_contract: bool = False,
+        qaima_fields: dict | None = None,
+    ) -> SupplierInvoice:
+        inv = SupplierInvoice.objects.select_for_update().get(pk=invoice.pk)
+        if not cls.can_edit_qaima_source(inv):
+            raise DomainError(
+                _(
+                    "Tanınmış, ödənişli və ya posted sənədin mənbə sahələri "
+                    "redaktə edilə bilməz."
+                )
+            )
+        qf = dict(qaima_fields or {})
+        fields = [
+            "qaima_series",
+            "qaima_number",
+            "qaima_akt_type",
+            "source_status",
+            "main_note",
+            "extra_note",
+            "advance_series",
+            "advance_number",
+            "work_label",
+            "work_category",
+            "updated_at",
+        ]
+        inv.qaima_series = (qf.get("qaima_series") or "")[:64]
+        inv.qaima_number = (qf.get("qaima_number") or "")[:64]
+        inv.qaima_akt_type = (qf.get("qaima_akt_type") or "")[:120]
+        inv.source_status = (qf.get("source_status") or "")[:64]
+        inv.main_note = qf.get("main_note") or ""
+        inv.extra_note = qf.get("extra_note") or ""
+        inv.advance_series = (qf.get("advance_series") or "")[:64]
+        inv.advance_number = (qf.get("advance_number") or "")[:64]
+        inv.work_label = (qf.get("work_label") or "")[:200]
+        inv.work_category = (qf.get("work_category") or "")[:120]
+        for key in ("source_net", "source_vat", "source_gross"):
+            if key in qf:
+                setattr(inv, key, qf[key])
+                fields.append(key)
+        if clear_contract:
+            inv.contract = None
+            fields.append("contract")
+        elif contract is not None:
+            inv.contract = contract
+            fields.append("contract")
+        # Keep notes mirror of main_note when notes empty for legacy display
+        if "notes" not in qf and inv.main_note and not inv.notes:
+            inv.notes = inv.main_note
+            fields.append("notes")
+        inv.save(update_fields=list(dict.fromkeys(fields)))
         return inv
 
     @classmethod
@@ -356,13 +452,17 @@ class SupplierInvoiceService(Service):
                 raise DomainError(_("Ödənişi olan AP faktura void edilə bilməz."))
             inv.status = SupplierInvoiceStatus.VOID
             inv.hold_reason = ""
-            inv.save(update_fields=["status", "hold_reason", "updated_at"])
+            inv.voided_at = timezone.now()
+            inv.save(
+                update_fields=["status", "hold_reason", "voided_at", "updated_at"]
+            )
             return inv
 
         # draft / hold / matched
         inv.status = SupplierInvoiceStatus.VOID
         inv.hold_reason = ""
-        inv.save(update_fields=["status", "hold_reason", "updated_at"])
+        inv.voided_at = timezone.now()
+        inv.save(update_fields=["status", "hold_reason", "voided_at", "updated_at"])
         return inv
 
     @classmethod
@@ -441,7 +541,17 @@ class SupplierInvoiceService(Service):
         )
         inv.status = SupplierInvoiceStatus.RECOGNIZED
         inv.journal_entry = entry
-        inv.save(update_fields=["status", "journal_entry", "updated_at"])
+        inv.recognized_at = timezone.now()
+        inv.voided_at = None
+        inv.save(
+            update_fields=[
+                "status",
+                "journal_entry",
+                "recognized_at",
+                "voided_at",
+                "updated_at",
+            ]
+        )
         return inv
 
     @classmethod

@@ -95,6 +95,8 @@ class Invoice(models.Model):
     currency = models.CharField(max_length=8, default="AZN")
     total = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     notes = models.TextField(blank=True)
+    # When set, earlier periods before this date still keep issued charges/receipts
+    voided_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-issue_date", "-id"]
@@ -147,6 +149,7 @@ class Payment(models.Model):
 
 # Supplier AP invoices (finance-owned; matched to procurement PO lines).
 from apps.billing.supplier_models import (  # noqa: E402
+    SupplierContract,
     SupplierInvoice,
     SupplierInvoiceLine,
     SupplierInvoiceStatus,
@@ -164,6 +167,7 @@ __all__ = [
     "Invoice",
     "InvoiceLine",
     "Payment",
+    "SupplierContract",
     "SupplierInvoice",
     "SupplierInvoiceLine",
     "SupplierInvoiceStatus",

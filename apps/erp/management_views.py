@@ -24,6 +24,7 @@ from apps.crm.services import CrmOfferService
 from apps.documents.services import WF_DOCUMENT_APPROVE, DocumentService
 from apps.finance.access import can_approve_payment
 from apps.finance.ap_services import WF_SUPPLIER_PAYMENT
+from apps.finance.subaccounts import WF_COA_RENUMBER, SubaccountService
 from apps.management.access import can_decide_approvals
 from apps.procurement.services import WF_PROCUREMENT_COMMITMENT
 from apps.workflows.models import ApprovalRequest, ApprovalStatus
@@ -41,6 +42,7 @@ MGMT_WORKFLOWS = (
     WF_PROCUREMENT_PR,
     WF_PROCUREMENT_COMMIT,
     WF_DOCUMENT,
+    WF_COA_RENUMBER,
 )
 
 
@@ -80,6 +82,8 @@ class ApprovalsView(PermissionRequiredMixin, RoleRequiredMixin, TemplateView):
             wf_filter = (WF_PAYMENT,)
         elif workflow == WF_SUPPLIER_PAYMENT:
             wf_filter = (WF_SUPPLIER_PAYMENT,)
+        elif workflow == WF_COA_RENUMBER:
+            wf_filter = (WF_COA_RENUMBER,)
         elif workflow and workflow in MGMT_WORKFLOWS:
             wf_filter = (workflow,)
         pending = list(
@@ -114,6 +118,14 @@ class ApprovalsView(PermissionRequiredMixin, RoleRequiredMixin, TemplateView):
                     f"{payload.get('invoice_code') or '—'} · "
                     f"{payload.get('amount') or '—'} {payload.get('method') or ''}"
                 ).strip()
+            elif req.workflow_code == WF_COA_RENUMBER:
+                req.kind_label = _("Subhesab kodu")
+                req.detail_bits = (
+                    f"{payload.get('current_code') or '—'} → "
+                    f"{payload.get('proposed_code') or '—'}"
+                )
+                req.view_url = reverse("finance:accounts")
+                req.view_label = _("Hesablar")
             elif req.workflow_code in {WF_PROCUREMENT_PR, WF_PROCUREMENT_COMMIT}:
                 is_commit = req.workflow_code == WF_PROCUREMENT_COMMIT
                 req.kind_label = (
@@ -295,6 +307,19 @@ class ApprovalsView(PermissionRequiredMixin, RoleRequiredMixin, TemplateView):
                     messages.success(
                         request,
                         _("Sənəd təsdiqləndi.") if approved else _("Sənəd rədd edildi."),
+                    )
+                elif req.workflow_code == WF_COA_RENUMBER:
+                    SubaccountService.apply_renumber_decision(
+                        req,
+                        approved=approved,
+                        decided_by=request.user,
+                        comment=comment,
+                    )
+                    messages.success(
+                        request,
+                        _("Subhesab kodu təsdiqləndi.")
+                        if approved
+                        else _("Subhesab kod dəyişikliyi rədd edildi."),
                     )
         except DomainError as exc:
             messages.error(request, str(exc))

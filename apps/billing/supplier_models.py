@@ -14,6 +14,38 @@ class SupplierInvoiceStatus(models.TextChoices):
     VOID = "void", _("Void")
 
 
+class SupplierContract(models.Model):
+    """Explicitly recorded supplier contract — PO totals are not a substitute."""
+
+    supplier_party = models.ForeignKey(
+        "parties.Party",
+        on_delete=models.PROTECT,
+        related_name="supplier_contracts",
+    )
+    code = models.CharField(max_length=64)
+    title = models.CharField(max_length=200, blank=True)
+    value = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    currency = models.CharField(max_length=8, default="AZN")
+    work_label = models.CharField(max_length=200, blank=True, verbose_name=_("İş"))
+    work_category = models.CharField(
+        max_length=120, blank=True, verbose_name=_("Kateqoriya")
+    )
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["supplier_party_id", "code"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["supplier_party", "code"],
+                name="uniq_supplier_contract_code_per_party",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.code}"
+
+
 class SupplierInvoice(models.Model):
     code = models.CharField(max_length=32, unique=True)
     supplier_party = models.ForeignKey(
@@ -49,6 +81,57 @@ class SupplierInvoice(models.Model):
     created_at = models.DateTimeField(default=timezone.now, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
 
+    # Explicit contract link (optional) — not inferred from PO totals
+    contract = models.ForeignKey(
+        SupplierContract,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="invoices",
+    )
+
+    # E-qaimə / source document columns (text IDs preserve leading zeros)
+    qaima_series = models.CharField(max_length=64, blank=True)
+    qaima_number = models.CharField(max_length=64, blank=True)
+    qaima_akt_type = models.CharField(max_length=120, blank=True)
+    source_status = models.CharField(
+        max_length=64,
+        blank=True,
+        help_text=_("Mənbə sənəd vəziyyəti (məs. Təsdiqləndi) — rəsmi ✓ vermir"),
+    )
+    main_note = models.TextField(blank=True)
+    extra_note = models.TextField(blank=True)
+    # null = missing/not entered; 0 = genuine zero (four decimal places)
+    source_net = models.DecimalField(
+        max_digits=14, decimal_places=4, null=True, blank=True
+    )
+    source_vat = models.DecimalField(
+        max_digits=14, decimal_places=4, null=True, blank=True
+    )
+    source_gross = models.DecimalField(
+        max_digits=14, decimal_places=4, null=True, blank=True
+    )
+    advance_series = models.CharField(max_length=64, blank=True)
+    advance_number = models.CharField(max_length=64, blank=True)
+    work_label = models.CharField(max_length=200, blank=True, verbose_name=_("İş"))
+    work_category = models.CharField(
+        max_length=120, blank=True, verbose_name=_("Kateqoriya")
+    )
+
+    # Official (rəsmi) confirmation — independent of recognition / payment / JE
+    official_confirmed_at = models.DateTimeField(null=True, blank=True)
+    official_confirmed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="official_confirmed_supplier_invoices",
+    )
+
+    # Liability timeline for period-safe balances after later void
+    recognized_at = models.DateTimeField(null=True, blank=True)
+    voided_at = models.DateTimeField(null=True, blank=True)
+
     class Meta:
         ordering = ["-invoice_date", "-id"]
         constraints = [
@@ -60,6 +143,10 @@ class SupplierInvoice(models.Model):
 
     def __str__(self):
         return self.code
+
+    @property
+    def is_official(self) -> bool:
+        return self.official_confirmed_at is not None
 
 
 class SupplierInvoiceLine(models.Model):
