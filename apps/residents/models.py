@@ -23,6 +23,13 @@ class ResidentCompany(models.Model):
         help_text="Operator-only şirkət — rezident siyahısına düşmür",
     )
     is_archived = models.BooleanField(default=False, db_index=True)
+    # Cari rezident siyahısına düşür? Yalnız apps.residents.membership siyasəti yazır
+    # (hazırda AxTrax NG: şirkət mənbədə var + ≥1 aktiv əməkdaş). Default True: hələ
+    # qiymətləndirilməmiş qeyd son təsdiqlənmiş siyahıda qalır.
+    is_current_resident = models.BooleanField(default=True, db_index=True)
+    membership_changed_at = models.DateTimeField(null=True, blank=True)
+    membership_employee_count = models.PositiveIntegerField(null=True, blank=True)
+    membership_review = models.CharField(max_length=200, blank=True, default="")
     archived_at = models.DateTimeField(null=True, blank=True)
     archived_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

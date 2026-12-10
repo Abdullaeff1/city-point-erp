@@ -4,6 +4,7 @@ from django.urls import reverse
 
 from apps.accounts.models import Role
 from apps.property.models import Building, Floor, Occupancy, Space
+from apps.rbac.services import user_has_permission
 from apps.residents.models import ResidentCompany
 
 User = get_user_model()
@@ -16,6 +17,13 @@ class SpaceCrudTests(TestCase):
             email="adm-space@test.az",
             password="Pass12345!",
             role=Role.ADMIN,
+            is_staff=True,
+        )
+        self.manager = User.objects.create_user(
+            username="mgr-space",
+            email="mgr-space@test.az",
+            password="Pass12345!",
+            role=Role.MANAGEMENT,
             is_staff=True,
         )
         self.fm = User.objects.create_user(
@@ -50,6 +58,42 @@ class SpaceCrudTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertNotContains(resp, reverse("erp:space_create"))
         self.assertNotContains(resp, "Mərtəbə əlavə et")
+
+    def test_manager_can_edit_space_like_admin(self):
+        """Rəhbərlik portalı: Düzəliş et — eyni space.edit icazəsi ilə admin kimi."""
+        self.assertTrue(user_has_permission(self.manager, "space.edit"))
+        space = Space.objects.create(
+            code="CP-L902",
+            name="Mgr",
+            floor=self.floor,
+            area_m2="40",
+            occupancy=Occupancy.VACANT,
+        )
+        self.client.force_login(self.manager)
+        detail = self.client.get(reverse("erp:space_detail", args=[space.code]))
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, reverse("erp:space_edit", args=[space.code]))
+        self.assertTrue(detail.context["can_manage_spaces"])
+
+        edit = self.client.post(
+            reverse("erp:space_edit", args=[space.code]),
+            {
+                "code": "CP-L902",
+                "name": "Rəhbərlik düzəlişi",
+                "floor": self.floor.pk,
+                "resident": "",
+                "area_m2": "41",
+                "occupancy": Occupancy.VACANT,
+                "commercial_status": "vacant",
+                "operational_status": "available",
+                "access_zone": "",
+                "cost_center": "",
+                "fit_out_status": "",
+            },
+        )
+        self.assertEqual(edit.status_code, 302)
+        space.refresh_from_db()
+        self.assertEqual(space.name, "Rəhbərlik düzəlişi")
 
     def test_create_floor_and_space(self):
         self.client.force_login(self.admin)

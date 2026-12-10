@@ -53,3 +53,22 @@ def role_codes() -> dict[str, str]:
 
 def code_for(role: str) -> str:
     return role_codes().get(role, role)
+
+# Rezident icarə debitor subhesabları 214 altındadır (apps.finance.rent_ar.RENT_AR_PARENT).
+RENT_AR_PARENT_CODE = "214"
+
+
+def ar_ledger_codes() -> list[str]:
+    """AR rolu hesabı + 214 icarə-AR ailəsi (214 və onun subhesabları).
+
+    Hesabatlar «Posted AR»-ı yalnız ``code_for("ar")`` ilə oxusa, 214.x subhesabına
+    post olunan icarə debitorluğu görünməz olur. Bu yalnız oxu tərəfidir — postinq
+    qaydaları dəyişmir.
+    """
+    from apps.accounting.models import Account
+
+    codes = {code_for("ar"), RENT_AR_PARENT_CODE}
+    codes.update(
+        Account.objects.filter(parent__code=RENT_AR_PARENT_CODE).values_list("code", flat=True)
+    )
+    return sorted(codes)

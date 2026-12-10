@@ -6,6 +6,16 @@ app_name = "finance"
 
 urlpatterns = [
     path("", views.HomeView.as_view(), name="home"),
+    path(
+        "lease-applications/",
+        views.LeaseApplicationsView.as_view(),
+        name="lease_applications",
+    ),
+    path(
+        "lease-applications/<int:pk>/",
+        views.LeaseApplicationDetailView.as_view(),
+        name="lease_application_detail",
+    ),
     path("charges/", views.ChargesView.as_view(), name="charges"),
     path("invoices/", views.InvoicesView.as_view(), name="invoices"),
     path("invoices/export.xlsx", views.InvoiceExportView.as_view(), name="invoices_export"),

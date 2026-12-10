@@ -22,6 +22,7 @@ HEADERS = (
     "№",
     "Qonaq",
     "Seriya №",
+    "Avtomobil №",
     "Tarix",
     "Host",
     "Gəliş səbəbi",
@@ -32,7 +33,7 @@ HEADERS = (
     "Qeyd",
 )
 
-WIDTHS = [5, 24, 14, 12, 22, 22, 8, 8, 12, 14, 28]
+WIDTHS = [5, 24, 14, 18, 12, 22, 22, 8, 8, 12, 14, 28]
 COLS = len(HEADERS)
 
 
@@ -173,6 +174,7 @@ def build_visits_xlsx(
                     n,
                     guest.display_name,
                     serial or "—",
+                    visit.vehicle_plate or "—",
                     visit.scheduled_for.strftime("%d.%m.%Y") if visit.scheduled_for else "",
                     visit.host.full_name if visit.host_id else "—",
                     visit.visit_type.name if visit.visit_type_id else "—",
@@ -186,7 +188,7 @@ def build_visits_xlsx(
                 for col, value in enumerate(values, start=1):
                     cell = ws.cell(row=row, column=col, value=value)
                     cell.font = num_font if col == 1 else cell_font
-                    cell.alignment = center if col in (1, 3, 4, 7, 8, 9, 10) else left
+                    cell.alignment = center if col in (1, 3, 4, 5, 8, 9, 10, 11) else left
                     if n % 2 == 0:
                         cell.fill = alt_fill
                     cell.border = _box_border(

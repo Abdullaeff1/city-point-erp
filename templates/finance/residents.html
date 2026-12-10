@@ -9,8 +9,14 @@
     {% if resident_count != resident_total %}
     · {% blocktranslate with total=resident_total %}ümumi {{ total }}{% endblocktranslate %}
     {% endif %}
+    {% if former %}
+    · <a href="{% url 'finance:residents' %}">{% translate "Cari rezidentlər" %}</a>
+    {% elif former_total %}
+    · <a href="{% url 'finance:residents' %}?scope=former">{% blocktranslate with n=former_total %}Keçmiş rezidentlər ({{ n }}){% endblocktranslate %}</a>
+    {% endif %}
   </p>
   <form method="get" class="flex gap-2" style="align-items:center;margin:0;">
+    {% if former %}<input type="hidden" name="scope" value="former">{% endif %}
     <label class="visually-hidden" for="fin-resident-q">{% translate "Axtarış" %}</label>
     <input id="fin-resident-q" class="cp-input" type="search" name="q" value="{{ q }}"
            placeholder="{% translate 'Şirkət adı və ya VÖEN' %}" style="min-width:14rem;">

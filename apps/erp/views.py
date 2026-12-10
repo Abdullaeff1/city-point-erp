@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.generic import CreateView, DeleteView, FormView, ListView, TemplateView, UpdateView, View
 import json
+import uuid
 
 from apps.accounts.impersonation import can_start_impersonation, get_impersonator, is_impersonating
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -42,9 +43,11 @@ from apps.reception.models import GuestListImport, GuestVisit, VisitStatus, mask
 from apps.reception.export import visits_xlsx_http_response
 from apps.reception.services import (
     ReceptionService,
+    apply_visit_focus,
     filter_visits,
     id_pending_queryset,
     inside_overdue_queryset,
+    parse_focus_visit_id,
     today_visits_queryset,
     visits_queryset_for_range,
 )
@@ -60,6 +63,7 @@ from apps.residents.access import (
     parse_date,
 )
 from apps.residents.access_export import access_xlsx_http_response
+from apps.residents.membership import current_resident_companies
 from apps.residents.models import ResidentCompany, ResidentEmployee
 from apps.residents.people_inside_export import (
     people_inside_company_count,
@@ -205,7 +209,7 @@ class DashboardView(StaffRequiredMixin, TemplateView):
                 "sla_risk_count": len(sla_tickets),
                 "sla_breach_count": len(breached),
                 "sla_ticket": sla_ticket,
-                "new_residents": ResidentCompany.objects.filter(status="active", is_internal=False).count(),
+                "new_residents": current_resident_companies().count(),
                 "people_inside_count": people_inside_count,
                 "employees_inside_count": employees_inside_count,
                 "guests_inside_count": guests_inside,
@@ -371,6 +375,9 @@ class ReceptionView(RoleRequiredMixin, FormView):
             company_id=company_id or None,
             id_not_returned=id_not_returned,
         )
+        visits, focus_ctx = apply_visit_focus(
+            visits, visit_id=parse_focus_visit_id(self.request.GET.get("visit"))
+        )
         can_sensitive = user_has_permission(self.request.user, "reception.view_sensitive_data")
         can_override = user_has_permission(self.request.user, "reception.override_id")
         can_export = user_has_permission(self.request.user, "reception.export")
@@ -393,6 +400,7 @@ class ReceptionView(RoleRequiredMixin, FormView):
                         "host_id": visit.host_id or "",
                         "visit_type_id": visit.visit_type_id or "",
                         "id_document_held": visit.id_document_held,
+                        "vehicle_plate": visit.vehicle_plate,
                         "guest_card_number": credential,
                         "notes": visit.notes or "",
                     }
@@ -419,7 +427,7 @@ class ReceptionView(RoleRequiredMixin, FormView):
                 "filter_status": status,
                 "filter_company": company_id,
                 "id_not_returned": id_not_returned,
-                "companies": ResidentCompany.objects.filter(status="active", is_internal=False),
+                "companies": current_resident_companies(),
                 "hosts_json": json.dumps(
                     list(
                         ResidentEmployee.objects.filter(is_active=True).values(
@@ -446,23 +454,30 @@ class ReceptionView(RoleRequiredMixin, FormView):
                     )
                     .select_related("company")
                     .annotate(
-                        guest_count=Count("visits"),
+                        guest_count=Count(
+                            "visits", filter=Q(visits__batch_cancelled_at__isnull=True)
+                        ),
                         waiting_count=Count(
                             "visits",
                             filter=Q(
                                 visits__status__in=[
                                     VisitStatus.PRE_REGISTERED,
                                     VisitStatus.WAITING,
-                                ]
+                                ],
+                                visits__batch_cancelled_at__isnull=True,
                             ),
                         ),
                     )
+                    # A batch whose guests were all removed leaves no card behind.
+                    .filter(guest_count__gt=0)
                 ),
                 "list_preview": self.request.session.get(PREVIEW_SESSION_KEY),
                 "guest_edits": guest_edits,
                 "can_create_visit": can_create_visit,
                 "can_check_in": user_has_permission(self.request.user, "reception.check_in"),
                 "can_check_out": user_has_permission(self.request.user, "reception.check_out"),
+                "can_cancel_visit": user_has_permission(self.request.user, "reception.cancel_visit"),
+                **focus_ctx,
             }
         )
         return ctx
@@ -489,6 +504,7 @@ class ReceptionView(RoleRequiredMixin, FormView):
                 notes=form.cleaned_data.get("notes") or "",
                 actor=self.request.user,
                 allow_id_override=allow_override,
+                vehicle_plate=form.cleaned_data.get("vehicle_plate") or "",
             )
         except DomainError as exc:
             messages.error(self.request, str(exc))
@@ -544,7 +560,8 @@ class ReceptionStatusView(RoleRequiredMixin, View):
             elif action == "checkout":
                 if not user_has_permission(request.user, "reception.check_out"):
                     raise PermissionDenied()
-                id_returned = request.POST.get("id_returned", "on") == "on"
+                # Unchecked "ID" checkbox omits the field; do not default to returned.
+                id_returned = request.POST.get("id_returned") == "on"
                 ReceptionService.check_out_visit(
                     visit,
                     actor=request.user,
@@ -601,6 +618,7 @@ class ReceptionVisitUpdateView(RoleRequiredMixin, View):
                 guest_card_number=form.cleaned_data.get("guest_card_number") or "",
                 notes=form.cleaned_data.get("notes") or "",
                 actor=request.user,
+                vehicle_plate=form.cleaned_data.get("vehicle_plate") or "",
             )
         except DomainError as exc:
             messages.error(request, str(exc))
@@ -651,7 +669,7 @@ class ReceptionGuestListPreviewView(RoleRequiredMixin, View):
         if not parsed:
             messages.error(request, "Siyahıda ad tapılmadı.")
             return redirect("erp:reception")
-        companies = ResidentCompany.objects.filter(status="active", is_internal=False)
+        companies = current_resident_companies()
         rows = resolve_guest_rows(
             parsed,
             companies=companies,
@@ -659,6 +677,7 @@ class ReceptionGuestListPreviewView(RoleRequiredMixin, View):
             scheduled_for=scheduled_for,
         )
         request.session[PREVIEW_SESSION_KEY] = {
+            "id": str(uuid.uuid4()),
             "filename": uploaded.name,
             "rows": rows,
         }
@@ -686,11 +705,28 @@ class ReceptionGuestListConfirmView(RoleRequiredMixin, View):
         preview = request.session.get(PREVIEW_SESSION_KEY)
         if request.POST.get("action") == "discard" or not preview:
             request.session.pop(PREVIEW_SESSION_KEY, None)
+            request.session.modified = True
             if not preview:
                 messages.error(request, "Önizləmə tapılmadı. Siyahını yenidən yükləyin.")
-            return redirect("erp:reception")
+                return redirect("erp:reception")
+            # Draft only lives in the session: nothing was written to the journal.
+            messages.success(request, "Qrup ləğv edildi. Jurnala heç nə yazılmadı.")
+            target = None
+            for row in preview.get("rows") or []:
+                if row.get("scheduled_for"):
+                    target = parse_date(row["scheduled_for"], None)
+                    break
+            if target is None:
+                return redirect("erp:reception")
+            return redirect(f"{redirect('erp:reception').url}?date={target.isoformat()}")
+        preview_id = preview.get("id")
+        if not preview_id:
+            # Sessions created before preview IDs were introduced may still be confirmed twice.
+            legacy_key = json.dumps([request.session.session_key, preview], sort_keys=True)
+            preview_id = uuid.uuid5(uuid.NAMESPACE_OID, legacy_key)
         created = commit_guest_list(
             preview.get("rows") or [],
+            preview_id=preview_id,
             filename=preview.get("filename") or "",
             actor=request.user,
         )
@@ -724,6 +760,30 @@ class ReceptionGuestListCheckInView(RoleRequiredMixin, View):
         else:
             messages.error(request, "Gözləyən qonaq yoxdur.")
         return redirect(f"{redirect('erp:reception').url}?date={list_import.scheduled_for.isoformat()}")
+
+
+class ReceptionGuestListCancelPendingView(RoleRequiredMixin, View):
+    """Remove the not-yet-entered guests of one saved bulk batch from the journal."""
+
+    allowed_roles = (Role.RECEPTION,)
+    allow_management = False
+    http_method_names = ["post", "options"]  # CSRF-protected POST only
+
+    def post(self, request, pk):
+        if not user_has_permission(request.user, "reception.cancel_visit"):
+            raise PermissionDenied("Qonaq qrupunu ləğv etmək icazəniz yoxdur.")
+        list_import = get_object_or_404(GuestListImport, pk=pk)
+        back = f"{redirect('erp:reception').url}?date={list_import.scheduled_for.isoformat()}"
+        try:
+            count = ReceptionService.cancel_list_pending(list_import, actor=request.user)
+        except DomainError as exc:
+            messages.error(request, str(exc))
+            return redirect(back)
+        if count:
+            messages.success(request, f"{count} qonaq jurnaldan silindi.")
+        else:
+            messages.info(request, "Bu qrupda giriş edilməmiş qonaq qalmayıb.")
+        return redirect(back)
 
 
 class ReceptionGuestLookupView(RoleRequiredMixin, View):
@@ -1603,12 +1663,18 @@ class ResidentListView(StaffRequiredMixin, ListView):
         from apps.erp.management_hub import building_register_snapshot
         from apps.residents.permissions import user_can_manage_resident_profile
 
+        from apps.residents.membership import former_resident_companies
+
         show_archived = self.request.GET.get("archived") == "1"
+        show_former = self.request.GET.get("former") == "1"
         qs = ResidentCompany.objects.filter(is_internal=False).order_by("name")
         if show_archived:
             qs = qs.filter(is_archived=True)
+        elif show_former:
+            # Cari siyahıdan çıxmış (AxTrax-da işçisi qalmayan) — tarixi məlumat açıqdır.
+            qs = former_resident_companies(qs).filter(is_archived=False)
         else:
-            qs = qs.filter(is_archived=False)
+            qs = current_resident_companies(qs)
         # Management building card: companies on register-occupied spaces
         if self.request.GET.get("occupying") == "1":
             as_of = (self.request.GET.get("as_of") or "").strip()
@@ -1644,6 +1710,7 @@ class ResidentListView(StaffRequiredMixin, ListView):
         ctx = super().get_context_data(**kwargs)
         ctx["q"] = self.request.GET.get("q") or ""
         ctx["show_archived"] = self.request.GET.get("archived") == "1"
+        ctx["show_former"] = self.request.GET.get("former") == "1"
         ctx["occupying_filter"] = getattr(self, "_occupying_filter", False)
         ctx["occupying_as_of"] = getattr(self, "_occupying_as_of", None)
         ctx["can_view_resident_guests"] = _can_view_resident_guests(self.request.user)
@@ -2559,9 +2626,7 @@ class ReportsView(PermissionRequiredMixin, RoleRequiredMixin, TemplateView):
                 "warehouse": bundle["warehouse"],
                 "finance": bundle["finance"],
                 "security": bundle["security"],
-                "companies": ResidentCompany.objects.filter(
-                    status="active", is_internal=False
-                ).order_by("name")[:200],
+                "companies": current_resident_companies().order_by("name")[:200],
                 "snapshots": ReportSnapshot.objects.filter(
                     company_id=params.get("company_id")
                 ).order_by("-snapshot_date")[:30],
@@ -2764,11 +2829,9 @@ class LeaseDetailView(StaffRequiredMixin, TemplateView):
         ctx["recent_charges"] = list(
             Charge.objects.filter(lease=lease).exclude(source=ChargeSource.DEPOSIT).order_by("-pk")[:15]
         )
-        ctx["can_view_finance"] = getattr(request_user := self.request.user, "role", None) in (
-            Role.ACCOUNTANT,
-            Role.ADMIN,
-            Role.MANAGEMENT,
-        ) or user_has_permission(self.request.user, "finance.view")
+        # No Finance links here: the Finance portal is accountant-only (A.7) and accountants
+        # cannot open ERP pages (they are redirected to /finance/), so any link would be
+        # either dead or a cross-portal bounce for every role that can see this page.
         space_ids = lease_space_ids(lease)
         parking_qs = ParkingAssignment.objects.filter(lease=lease).select_related(
             "spot", "spot__zone", "space", "employee"

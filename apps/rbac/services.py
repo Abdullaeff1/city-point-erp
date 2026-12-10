@@ -94,7 +94,7 @@ _MANAGEMENT_EXCLUDE = {
     "reception.cancel_visit",
     "reception.manage",
     "reception.override_id",
-    "space.edit",
+    # space.edit: Rəhbərlik portalı admin kimi sahə düzəlişi edə bilir
     "property.asset.edit",
     "ventilation.plan.edit",  # narrow plan-marker edit; not on Management RO hub
     "ventilation.device.configure",  # mapping + BMS URL; not on Management RO hub

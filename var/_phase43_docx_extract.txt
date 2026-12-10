@@ -1,0 +1,49 @@
+001|MÜQAVİLƏ İLƏ BAĞLI MÜRACİƏT FORMASI
+002|Tarix/Date:
+003|1
+004|Şəxsin Adı
+005|2
+006|VÖEN
+007|3
+008|Hüquqi ünvan
+009|4
+010|Faktiki ünvan
+011|5
+012|Müraciət edilən sahənin yerləşdiyi mərtəbə
+013|6
+014|Müraciət edilən sahə
+015|7
+016|Sahədən istifadə təyinatı
+017|8
+018|1 m2 aylıq icarə haqqı (ƏDV xaric)
+019|9
+020|Aylıq ümumi icarə haqqı (ƏDV xaric)
+021|10
+022|Zəmanət məbləği
+023|11
+024|Azadolma müddəti (əgər varsa)
+025|12
+026|Təmizlik xidməti (icarə haqqına daxil/daxil deyil)
+027|13
+028|Çay Xidməti (icarə haqqına daxil/daxil deyil)
+029|14
+030|İcarə müddətinin başlanması tarixi
+031|15
+032|İcarə müddətinin bitmə tarixi
+033|16
+034|Bank rekvizitləri
+035|Valyuta
+036|Bankın adı
+037|Filialın kodu
+038|VÖEN
+039|SWIFT
+040|M.H./
+041|H.H./
+042|17
+043|Sahənin təmiri ilə bağlı qeydlər (təmirə ehtiyacın olub-olmaması və təmirin kimin tərəfindən və kimin hesabına aparılması)
+044|18
+045|Əlavə qeydlər
+046|İmzalayan şəxsin vəzifəsi və S.A.A.
+047|__________
+048|İmza
+049|Qeyd: Bu müraciət forması hüquqi şəxs ilə bağlı doldurulduqda,VÖEN, dövlət reyestrindən çıxarış və bank tərəfindən verilmiş rekvizitlər, fərdi sahibkar isə bağlı doldurulduqda isə VÖEN və bank tərəfindən verilmiş rekvizitlər qoşma olaraq, əlavə edilməlidir;

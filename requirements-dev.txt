@@ -1,0 +1,3 @@
+-r requirements.txt
+# Lint only (no formatting). Pinned to the version tested on Python 3.12.
+ruff==0.17.6

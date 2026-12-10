@@ -9,4 +9,10 @@ staticfiles
 *.sqlite3
 .idea
 .vscode
-bin/prod
+bin/prod/*
+!bin/prod/entrypoint.py
+**/.env
+**/.env.*
+var
+artifacts
+dist

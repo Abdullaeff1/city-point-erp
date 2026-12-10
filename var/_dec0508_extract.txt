@@ -1,0 +1,255 @@
+<timestamp>Friday, Nov 27, 2026, 10:17 AM (UTC+4)</timestamp>
+<user_query>
+# CITY POINT ERP — Implement the confirmed City Point business decisions
+
+Work in the current checkout and local Docker development environment.
+Implement the decisions below in dependency order. Inspect the current
+implementation first. Reuse working models, services, screens, permissions
+and tests. Where a requirement is already satisfied, verify it and record
+the evidence instead of rebuilding it.
+
+The business owner has confirmed decisions 03, 04, 05, 07, 08 and 11.
+The real Chart of Accounts, statutory VAT mappings, network access,
+recovery targets, document retention periods and production data selection
+remain with Finance, NetAdmin or Management. Continue independent local
+work without inventing those decisions.
+
+Use synthetic data in the isolated PostgreSQL test database. Do not deploy,
+delete operational data, migrate live files, change live accounts, contact
+vendors, initiate payments or send external communications.
+
+## Stage 0 — Trace the existing workflows
+
+Before modifying code, identify:
+- PR lines, RFQ invitations, supplier quote lines, awards, commitments,
+  PO lines, goods receipt operations and their existing unique keys/locks.
+- All currently supported outgoing payment and resident incoming-payment
+  paths, including approval, settlement, journal posting and reversals.
+- Document, DocumentVersion, correspondence, private storage, download
+  authorization and module-specific attachment paths.
+- Resident invoice detail, multi-company selection, notifications and
+  current document visibility controls.
+- GuestVisit states, actual check-in, document custody, checkout ownership,
+  existing 24-hour job, event deduplication and operator queues.
+
+Record what already works, the concrete gap and the entry points to change.
+Implement each stage through the operator UI as well as the service layer.
+
+## Stage 1 — Decision 07: overdue visitor with retained identity document
+
+Extend the existing overdue-visitor mechanism. Use actual check-in time
+and the existing Asia/Baku time handling. At check_in_at + 24 hours,
+including the exact boundary and a delayed scheduler run:
+
+A. If the visit is still recorded as inside and the identity document is
+still held, send a dedicated in-app notification to every active Reception
+and Security recipient. Provide the relevant authorized visit/journal link.
+Reception owns the physical return. Security has operational visibility.
+
+B. Preserve the existing company-scoped resident overdue flow for a
+cardless visitor whose identity document was not retained.
+
+C. If departure is already confirmed but the document is still held, use
+the existing return-pending workflow. Do not label that visitor as inside.
+An AxTrax OUT event alone must not confirm physical card or ID return.
+
+Deduplicate by visit, recipient and alert type. Reading a notification
+must not close a visit. A later poll must not repeatedly notify the same
+recipient. Update the active queue when the operator resolves the case.
+Keep FIN, ID serial number and card number out of notification previews.
+
+Test just before 24h, exactly 24h, delayed poll, replay, two visits for
+one person, checkout before cutoff, document return, both staff roles,
+inactive recipients and company isolation. Check that the scheduled job
+actually invokes the updated logic.
+
+## Stage 2 — Decision 03: split one PR line across suppliers
+
+One PR may produce multiple RFQs and multiple POs. Additionally, the same
+PR line may now be awarded in portions to multiple suppliers. Remove the
+old whole-line restriction only after tracing its callers and invariants.
+
+Worked acceptance example:
+- PR line: 10 filters.
+- Supplier A offers 6. Supplier B offers 4.
+- The Supply head selects 6 from A and 4 from B, optionally recording
+  availability or quality as the selection reason.
+- Management approves A only. A's 6 can be issued. B's 4 remain pending.
+- After B is approved, issue B's separate supplier PO.
+- A delivers 2 and then 4. B delivers 4. The PR shows 10 ordered and
+  10 received. Replaying a receipt does not increase stock again.
+
+Requirements:
+- Retain full and selective RFQ invitations. Suppliers may answer only
+  invited lines and offer less than the requested quantity.
+- On each line show requested, offered, selected, ordered, received and
+  remaining quantities with their units. Distinguish allocation remaining,
+  order remaining and receipt remaining.
+- Show unit price, net line amount, VAT as a separate amount, gross total
+  and currency using existing approved tax data and decimal conventions.
+  Represent unknown tax information explicitly. Do not infer a statutory rate.
+- Prevent awarding more than the supplier offered or more than the PR
+  requires across all active awards and issued POs. Avoid double counting
+  the same quantity as both allocated and issued.
+- Bind approval to the specific supplier, selected lines, quantities,
+  prices, currency and applicable taxes. Changed terms require fresh approval.
+- Keep unapproved, rejected, cancelled, superseded and consumed awards
+  distinguishable. Releasing an unused allocation must preserve its history.
+- Preserve approval for one supplier when an unrelated supplier's terms
+  change, provided the first commitment remains valid.
+- Serialize concurrent allocations and issuance on the relevant PR lines.
+  Retry must not create a duplicate award, PO, approval consumption or receipt.
+- Preserve existing full-line awards, historical POs, direct PO paths and
+  working receipt idempotency. Provide backward-compatible migrations if needed.
+
+Test 6+4, an attempted eleventh unit, two buyers allocating the same
+remainder, partial supplier response, changed price, rejected allocation,
+duplicate issue, two partial deliveries and the existing whole-line workflow.
+Verify actual database quantities and links back to the source PR line.
+
+## Stage 3 — Decision 08: central private document archive
+
+Make the existing document-management domain the canonical archive for
+business documents. Each document has one logical identity, version history
+and one stored file per version. Modules reference the canonical record.
+
+- The global “Kargüzarlıq” archive and cross-department search are for
+  Management. A department operator uses the existing module entry point
+  to upload, open or download documents within their authorized scope.
+- Preserve department workflows that currently depend on a global archive
+  screen by providing an appropriately scoped module entry point before
+  removing the broad navigation/access.
+- Uploading a document through Finance, Procurement, Lease, Ticket, Work
+  Order, the Resident Portal or another identified business-document
+  entry point must register it in the archive. Inventory all such paths.
+  In the final report identify which are migrated, already linked or
+  pending, with a reason. Do not claim system-wide coverage from Finance alone.
+- Reuse private download authorization for list, preview, version and file.
+  Prevent metadata, autocomplete, result count and direct-link leakage.
+- Support classification and combined filters by document type, source
+  department/module, resident company or supplier, space, related record
+  code, date range, status, visibility, version and uploader where available.
+  Use stable pagination and indexed common lookups. Search should support
+  Azerbaijani names and existing reference numbers.
+- Keep correspondence registration as a distinct workflow within the
+  archive. Assign official IN/OUT numbers only to registered letters.
+  Preserve existing numbering until City Point approves a replacement.
+- Show who uploaded a file, when, its version and related business record.
+  Replacing a document creates a version. Do not silently overwrite history.
+- For existing attachments, propose or implement a repeatable, verifiable
+  linking/backfill path with dry-run counts and unresolved mappings.
+  Reuse existing stored files where possible. Do not delete or move live
+  files, invent retention periods or run a production backfill.
+
+Acceptance: an Accountant uploads a document through a company/invoice
+screen. Management finds it using combined archive filters. The Accountant
+opens the same version through Finance. An unrelated department and another
+resident company cannot retrieve the private document.
+
+## Stage 4 — Decision 05: Accountant ↔ resident financial documents
+
+Build on Stage 3 and the existing billing/invoice screens.
+
+1. Accountant uploads an official invoice document and explicitly shares
+   the appropriate version with its resident company. Notify authorized
+   recipients of that company. Draft/internal uploads remain private.
+2. Resident opens the invoice and downloads the official document.
+3. Resident uploads a payment instruction against that invoice. In
+   combined-company mode, validate the company and invoice association
+   server-side. Record uploader, timestamp and document version.
+4. Notify Finance and expose a “Yoxlama gözləyən ödəniş sənədləri” queue.
+   The Accountant can review the evidence, request clarification or link
+   it to the verified incoming payment using the existing billing workflow.
+5. Support additional financial documents linked to a company or space.
+   The Accountant must be able to distinguish internal and resident-shared
+   documents. Notify the counterparty only when an authorized sharing or
+   submission event occurs.
+6. Uploading, downloading, replacing or reviewing a file must not itself
+   create a payment, reduce a balance or post a journal. A retry must not
+   duplicate a notification or a financial transaction.
+
+Worked example: an issued invoice has a balance of AZN 1,000. The resident
+uploads evidence for AZN 400. The balance remains AZN 1,000 until Finance
+verifies and records the incoming payment. It then becomes AZN 600 exactly
+once. The invoice, evidence, payment and journal retain traceable links.
+
+Test partial payment, duplicate upload/submit, replacement version,
+cross-company access, notification recipients, read/download permissions
+and balances before and after verification. Automatic official PDF
+generation, bank feeds and e-invoice providers are outside this decision.
+
+## Stage 5 — Decision 04: Management visibility and outgoing payment approval
+
+City Point has no small-payment exemption. All supported outgoing payments
+must have prior Management approval. Incoming resident payment evidence
+uses the Finance verification workflow. Give Management read-only visibility
+of incoming, outgoing, pending, settled and cancelled amounts, clearly labelled.
+
+- Audit every existing outgoing payment entry point. Use one approval policy
+  for the same financial action across API, ERP, Admin-facing business
+  workflows and background processing where applicable.
+- Keep purchase commitment approval and actual payment approval separate.
+  An approved order does not authorize an arbitrary later transfer.
+- Before deciding, Management must see the payee, business purpose,
+  requesting department/person, source PR/PO or other obligation, invoice,
+  receipt/match state where relevant, supporting documents, currency,
+  net/VAT/gross where known, original liability, previous settlements,
+  pending reservations, amount requested now and expected remainder.
+  Make supporting records accessible under existing authorization rules.
+- Tie approval to the exact payment terms. A material change in payee,
+  amount, currency or payment destination invalidates that approval.
+  Preserve audit history, rejection/cancellation reasons and retry safety.
+- Approval does not record settlement. Finance records the actual settlement
+  with the existing evidence/reference rules. Journal posting remains under
+  Accounting authority.
+- Do not create a spending-limit exception, Admin bypass or self-approval.
+  Do not introduce new bank APIs, statutory mappings, currencies or financial
+  products to fill pending Finance decisions.
+
+Test AZN 1, partial settlement, changed terms, approval replay, a cancelled
+transfer releasing its reservation, unauthorized settlement and the existing
+AZN 1,000 → 400 → 600 reconciliation. Verify both operational and posted
+balances at the appropriate stages.
+
+## Stage 6 — Decision 11: prepare the first operational rollout
+
+The current system is the intended product. Initial operational priority:
+Reception, Security, Tickets and Resident Portal, including their essential
+dependencies. Preserve the remaining implemented modules and existing roles.
+
+Prepare a short local acceptance checklist covering:
+- Reception: pre-registration, walk-in, card/ID custody and physical return.
+- Security: authorized guest visibility, access evidence and the 24h alert.
+- Tickets: resident request, department routing, assignment, repair and
+  resident-visible resolution.
+- Resident Portal: login, company selection/isolation, guest management,
+  tickets, financial document sharing and notifications.
+- Shared dependencies: company/person/space master data, membership, RBAC,
+  audit, scheduled jobs, private media and read-only AxTrax integration.
+
+Production data retention and cleanup will be discussed separately.
+Do not delete demo or historical data, reset databases, purge media,
+choose production residents or deploy in this task. Record outstanding
+Finance, NetAdmin and on-site acceptance items with their owners.
+
+## Verification and delivery
+
+Implement in stages. Run only directly affected Django test methods or
+targeted suites with explicit labels. Reuse trustworthy existing results
+and skip full-repository discovery. Use PostgreSQL for concurrency checks.
+
+For changed operator workflows verify the authenticated UI, destination
+links, actual records, permissions, notifications and resulting balances
+or quantities. Do not count a button appearing or a page returning 200
+as proof of a completed transaction.
+
+Final report in Azerbaijani:
+- Verdict for decisions 03, 04, 05, 07, 08 and 11.
+- Exact working routes, actors and operator steps.
+- The 10-filter and AZN 1,000 worked examples with observed outcomes.
+- Document ownership, versioning, visibility and archive coverage by module.
+- Files/migrations, compatibility with historical records and dry-run results.
+- Exact targeted tests, counts and any unverified paths.
+- Remaining decisions for Finance, NetAdmin and Management, without
+  reopening business rules already confirmed by City Point.
+</user_query>

@@ -44,14 +44,20 @@ class DepartmentDashboardViewTests(TestCase):
         )
 
     def test_facility_dashboard_ok(self):
+        # Facility landing was retired into the single Təchizat portal.
         self.client.force_login(self.fm)
-        resp = self.client.get(reverse("erp:facility_dashboard"))
+        old = self.client.get(reverse("erp:facility_dashboard"))
+        self.assertRedirects(old, reverse("erp:supply_dashboard"), fetch_redirect_response=False)
+        resp = self.client.get(reverse("erp:supply_dashboard"))
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.context["kpis"])
 
     def test_helpdesk_dashboard_ok(self):
+        # Helpdesk landing was retired into the single Təchizat portal.
         self.client.force_login(self.desk)
-        resp = self.client.get(reverse("erp:helpdesk_dashboard"))
+        old = self.client.get(reverse("erp:helpdesk_dashboard"))
+        self.assertRedirects(old, reverse("erp:supply_dashboard"), fetch_redirect_response=False)
+        resp = self.client.get(reverse("erp:supply_dashboard"))
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.context["kpis"])
 
@@ -70,11 +76,11 @@ class DepartmentDashboardViewTests(TestCase):
         self.client.force_login(self.fm)
         resp = self.client.get(reverse("erp:dashboard"))
         self.assertEqual(resp.status_code, 302)
-        self.assertEqual(resp.url, reverse("erp:facility_dashboard"))
+        self.assertEqual(resp.url, reverse("erp:supply_dashboard"))
         self.client.force_login(self.desk)
         resp = self.client.get(reverse("erp:dashboard"))
         self.assertEqual(resp.status_code, 302)
-        self.assertEqual(resp.url, reverse("erp:helpdesk_dashboard"))
+        self.assertEqual(resp.url, reverse("erp:supply_dashboard"))
 
     def test_admin_dashboard_redirects_to_it(self):
         self.client.force_login(self.admin)

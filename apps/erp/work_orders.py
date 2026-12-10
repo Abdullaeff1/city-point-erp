@@ -93,41 +93,10 @@ class WorkOrderListView(PermissionRequiredMixin, RoleRequiredMixin, TemplateView
     page_size = 50
 
     def get_context_data(self, **kwargs):
-        from django.core.paginator import Paginator
+        from apps.erp.work_order_desk import build_work_order_desk_context
 
         ctx = super().get_context_data(**kwargs)
-        user = self.request.user
-        qs = work_orders_for(user).order_by("-created_at", "code")
-        status_filter = (self.request.GET.get("status") or "").strip().lower()
-        wait_filter = (self.request.GET.get("wait") or "").strip().lower()
-        open_statuses = (
-            WorkOrderStatus.OPEN,
-            WorkOrderStatus.ASSIGNED,
-            WorkOrderStatus.IN_PROGRESS,
-        )
-        if status_filter == "open":
-            qs = qs.filter(status__in=open_statuses)
-        elif status_filter in {s.value for s in WorkOrderStatus}:
-            qs = qs.filter(status=status_filter)
-        if wait_filter == "material":
-            from apps.erp.department_dashboards import Q_material_wait
-
-            qs = qs.filter(Q_material_wait()).distinct()
-        total = qs.count()
-        try:
-            page_num = max(1, int(self.request.GET.get("page") or 1))
-        except (TypeError, ValueError):
-            page_num = 1
-        page = Paginator(qs, self.page_size).get_page(page_num)
-        work_orders = list(page.object_list)
-        for wo in work_orders:
-            wo.can_view_ticket_link = bool(wo.ticket_id) and can_view_ticket(user, wo.ticket)
-        ctx["work_orders"] = work_orders
-        ctx["work_order_total"] = total
-        ctx["page_obj"] = page
-        ctx["status_filter"] = status_filter
-        ctx["wait_filter"] = wait_filter
-        ctx["can_create_wo"] = can_create_standalone_work_order(user)
+        ctx.update(build_work_order_desk_context(self.request))
         return ctx
 
 
@@ -208,6 +177,21 @@ class WorkOrderDetailView(PermissionRequiredMixin, RoleRequiredMixin, TemplateVi
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         wo = self.get_work_order()
+        # Refresh with billing relations for cost-responsibility panel.
+        from apps.maintenance.models import CostChargeBasis, CostResponsibility, WorkOrder
+
+        wo = (
+            WorkOrder.objects.select_related(
+                "ticket",
+                "ticket__company",
+                "party",
+                "party__legacy_resident_company",
+                "cost_responsibility_decided_by",
+                "space",
+            )
+            .prefetch_related("charges__invoice")
+            .get(pk=wo.pk)
+        )
         lines = list(wo.cost_lines.all())
         material = [line for line in lines if line.kind == CostLineKind.MATERIAL]
         labor = [line for line in lines if line.kind == CostLineKind.LABOR]
@@ -215,6 +199,10 @@ class WorkOrderDetailView(PermissionRequiredMixin, RoleRequiredMixin, TemplateVi
         labor_total = sum((line.amount for line in labor if line.unit_price and line.unit_price > 0), Decimal("0"))
         ticket = wo.ticket
         can_see_ticket = bool(ticket) and can_view_ticket(self.request.user, ticket)
+        wo_charge = next(
+            (c for c in wo.charges.all() if c.source == "work_order"),
+            None,
+        )
         inspection = wo.inspections.select_related("plan", "confirmed_by").order_by("-id").first()
         preferred_wh = (self.request.GET.get("warehouse") or "").strip()
         preferred_wh_id = int(preferred_wh) if preferred_wh.isdigit() else None
@@ -250,6 +238,10 @@ class WorkOrderDetailView(PermissionRequiredMixin, RoleRequiredMixin, TemplateVi
                 "material_total": material_total,
                 "labor_total": labor_total,
                 "formed_total": material_total + labor_total,
+                "cost_responsibility_choices": CostResponsibility.choices,
+                "cost_charge_basis_choices": CostChargeBasis.choices,
+                "billing_company": wo.billing_company,
+                "wo_charge": wo_charge,
                 "inspection": inspection,
                 "fulfilment_rows": fulfilment_rows,
                 "fulfilment_actionable": fulfilment_actionable,
@@ -281,6 +273,9 @@ class WorkOrderDetailView(PermissionRequiredMixin, RoleRequiredMixin, TemplateVi
                     labor_rows=self._rows(request, "labor"),
                     resident_amount=self._optional_money(request.POST.get("resident_amount")),
                     billable=request.POST.get("billable") == "1",
+                    cost_responsibility=request.POST.get("cost_responsibility"),
+                    charge_basis=request.POST.get("cost_charge_basis") or "",
+                    actor=request.user,
                 )
                 messages.success(request, "Material və işçilik cədvəli saxlanıldı.")
             elif action in {"import_material", "import_labor"}:

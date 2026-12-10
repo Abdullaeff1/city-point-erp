@@ -20,7 +20,7 @@ from apps.billing.models import (
 )
 from apps.leases.lease_ops import compute_lease_amounts, lease_area_m2
 from apps.leases.models import Lease, LeaseStatus
-from apps.parties.models import Party
+from apps.residents.membership import current_resident_companies
 from apps.residents.models import ResidentCompany
 
 MISSING = _("Göstərilməyib")
@@ -154,7 +154,7 @@ def serialize_lease_contract(lease: Lease) -> dict:
 
 def _invoice_effective_in_period(inv: Invoice, *, period_end: date) -> bool:
     """Issued (or later paid/overdue) invoice still counts for period if not voided by then."""
-    if inv.status == InvoiceStatus.DRAFT:
+    if inv.status == InvoiceStatus.DRAFT or inv.voided_from_status == InvoiceStatus.DRAFT:
         return False
     if not inv.issue_date:
         return False
@@ -205,67 +205,44 @@ def _line_buckets(invoice: Invoice) -> dict:
         "deposit": _q2(deposit),
         "service": _q2(service),
         "other": _q2(other),
-        "has_service": service > 0,
-        "has_rent": rent > 0,
-        "has_deposit": deposit > 0,
-        "mixed_rent_service": rent > 0 and service > 0,
     }
 
 
-def _payment_allocation(invoice: Invoice, payment: Payment, buckets: dict) -> dict:
-    """Allocate payment to rent/deposit or mark unresolved (no guess for mixed)."""
-    amt = _q2(payment.amount)
-    if buckets["mixed_rent_service"]:
-        return {
-            "rent": Decimal("0.00"),
-            "deposit": Decimal("0.00"),
-            "unresolved": amt,
-            "reason": _(
-                "Fakturada həm icarə, həm xidmət haqqı var — mövcud allocation yoxdur; "
-                "ödəniş İcarə sütununa yazılmayıb."
-            ),
-        }
-    if buckets["has_deposit"] and not buckets["has_rent"] and not buckets["has_service"]:
-        return {"rent": Decimal("0.00"), "deposit": amt, "unresolved": Decimal("0.00"), "reason": ""}
-    if buckets["has_rent"] and not buckets["has_deposit"] and not buckets["has_service"]:
-        return {"rent": amt, "deposit": Decimal("0.00"), "unresolved": Decimal("0.00"), "reason": ""}
-    if buckets["has_deposit"] and buckets["has_rent"]:
-        # Policy normally forbids; treat as unresolved
-        return {
-            "rent": Decimal("0.00"),
-            "deposit": Decimal("0.00"),
-            "unresolved": amt,
-            "reason": _("İcarə və depozit eyni fakturada — ödəniş bölünməyib."),
-        }
-    # Service-only or other-only invoices: not in İcarə/Depozit
-    return {
+def _payment_allocation(payment: Payment, buckets: dict) -> dict:
+    """Credit a register column only when the invoice identifies a single category."""
+    amount = _q2(payment.amount)
+    allocation = {
         "rent": Decimal("0.00"),
         "deposit": Decimal("0.00"),
-        "unresolved": amt,
-        "reason": _("Ödəniş İcarə/Depozit kateqoriyasına aid edilmədi."),
+        "unresolved": Decimal("0.00"),
+        "reason": "",
     }
+    categories = {key for key, value in buckets.items() if value}
+    if categories == {"rent"} or categories == {"deposit"}:
+        allocation[categories.pop()] = amount
+    else:
+        allocation["unresolved"] = amount
+        allocation["reason"] = (
+            _("Qarışıq faktura üzrə ödənişin bölgüsü göstərilməyib.")
+            if len(categories) > 1 else _("Ödəniş İcarə/Depozit kateqoriyasına aid edilmədi.")
+        )
+    return allocation
 
 
 def build_debtors_register(*, period: str | None = None) -> dict:
     period_start, period_end, period_key, period_label_az = parse_period(period)
     day_before = period_start - timedelta(days=1)
 
+    # Keep former tenants with accounting history visible in the register.
+    current_ids = current_resident_companies().values("pk")
     companies = list(
         ResidentCompany.objects.filter(is_internal=False)
+        .filter(Q(pk__in=current_ids) | Q(party__invoices__issue_date__lte=period_end))
         .select_related("party")
+        .distinct()
         .order_by("name", "id")
     )
-    party_ids = [c.party_id for c in companies if getattr(c, "party_id", None)]
-    # Also parties linked only via legacy FK
-    party_by_company: dict[int, Party] = {}
-    for c in companies:
-        p = getattr(c, "party", None)
-        if p is None:
-            p = Party.objects.filter(legacy_resident_company_id=c.pk).first()
-        if p:
-            party_by_company[c.pk] = p
-            party_ids.append(p.pk)
-    party_ids = list(set(party_ids))
+    party_ids = [c.party.pk for c in companies if getattr(c, "party", None)]
 
     leases = list(
         Lease.objects.filter(party_id__in=party_ids)
@@ -297,13 +274,13 @@ def build_debtors_register(*, period: str | None = None) -> dict:
     unresolved_all: list[dict] = []
     unbilled_note = False
     void_limitation = False
+    void_status_unknown = False
 
     for company in companies:
-        party = party_by_company.get(company.pk)
-        if party is None:
-            continue
-        party_leases = leases_by_party.get(party.pk, [])
-        party_invoices = invoices_by_party.get(party.pk, [])
+        party = getattr(company, "party", None)
+        party_id = party.pk if party else None
+        party_leases = leases_by_party.get(party_id, [])
+        party_invoices = invoices_by_party.get(party_id, [])
 
         # Leases relevant to period: current, or any with activity / opening
         lease_rows = []
@@ -321,11 +298,11 @@ def build_debtors_register(*, period: str | None = None) -> dict:
         receipt_rent = Decimal("0.00")
         receipt_dep = Decimal("0.00")
         period_unresolved: list[dict] = []
-        has_period_activity = False
 
         for inv in party_invoices:
-            if inv.status == InvoiceStatus.VOID and inv.voided_at is None:
-                void_limitation = True
+            if inv.status == InvoiceStatus.VOID:
+                void_limitation |= inv.voided_at is None
+                void_status_unknown |= not inv.voided_from_status
             buckets = _line_buckets(inv)
 
             # Charges (hesablama) by issue_date
@@ -333,22 +310,23 @@ def build_debtors_register(*, period: str | None = None) -> dict:
                 if _invoice_effective_in_period(inv, period_end=period_end):
                     charge_rent += buckets["rent"]
                     charge_dep += buckets["deposit"]
-                    has_period_activity = True
             elif inv.issue_date and inv.issue_date < period_start:
                 if _invoice_effective_in_period(inv, period_end=day_before):
                     opening_rent += buckets["rent"]
                     opening_dep += buckets["deposit"]
+                    if not _invoice_effective_in_period(inv, period_end=period_end):
+                        charge_rent -= buckets["rent"]
+                        charge_dep -= buckets["deposit"]
 
             for pay in inv.payments.all():
                 if not pay.paid_at:
                     continue
-                alloc = _payment_allocation(inv, pay, buckets)
+                alloc = _payment_allocation(pay, buckets)
                 if pay.paid_at < period_start:
                     opening_rent -= alloc["rent"]
                     opening_dep -= alloc["deposit"]
                     # unresolved before period ignored in opening (not assigned)
                 elif period_start <= pay.paid_at <= period_end:
-                    has_period_activity = True
                     receipt_rent += alloc["rent"]
                     receipt_dep += alloc["deposit"]
                     if alloc["unresolved"]:
@@ -428,7 +406,7 @@ def build_debtors_register(*, period: str | None = None) -> dict:
                 deposit_invoiced += buckets["deposit"]
             for pay in inv.payments.all():
                 if pay.paid_at and pay.paid_at <= period_end:
-                    alloc = _payment_allocation(inv, pay, buckets)
+                    alloc = _payment_allocation(pay, buckets)
                     deposit_received_total += alloc["deposit"]
 
         voen = (company.voen or getattr(party, "tax_id", "") or "").strip()
@@ -474,6 +452,7 @@ def build_debtors_register(*, period: str | None = None) -> dict:
         "service_charge_excluded": True,
         "unbilled_charges_exist": unbilled_note,
         "void_without_timestamp_limitation": void_limitation,
+        "void_without_prior_status": void_status_unknown,
         "column_meanings": {
             "tarixi": _("İcarə başlanğıc tarixi (Lease.start_date)"),
             "qiymet": _("AZN/m²/ay (rent_rate_per_m2)"),

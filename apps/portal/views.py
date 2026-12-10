@@ -772,11 +772,18 @@ class GuestsView(ResidentPortalMixin, FormView):
         visits_qs = visits_qs.order_by("-scheduled_for", "-id")
         page = Paginator(visits_qs, 50).get_page(self.request.GET.get("page"))
         ctx["page_obj"] = page
-        visits = list(page.object_list)
+        from apps.reception.services import apply_visit_focus, parse_focus_visit_id
+
+        visits, focus_ctx = apply_visit_focus(
+            page.object_list,
+            visit_id=parse_focus_visit_id(self.request.GET.get("visit")),
+            company_ids=ids,
+        )
         for v in visits:
             v.portal_can_checkout = can_portal_checkout(v, company=v.company)
             v.portal_checkout_overdue = is_portal_checkout_overdue(v)
         ctx["visits"] = visits
+        ctx.update(focus_ctx)
         return ctx
 
     def form_valid(self, form):

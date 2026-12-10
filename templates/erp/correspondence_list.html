@@ -3,7 +3,7 @@
 {% block page_title %}{% translate "Kargüzarlıq" %}{% endblock %}
 {% block heading %}{% translate "Kargüzarlıq" %}{% endblock %}
 {% block back_trail %}
- · <a href="{% url 'erp:documents' %}">{% translate "Sənədlər" %}</a>
+ {% if is_management or is_adminish %}· <a href="{% url 'erp:documents' %}">{% translate "Sənədlər" %}</a>{% endif %}
 {% endblock %}
 {% block content %}
 {% if can_edit %}

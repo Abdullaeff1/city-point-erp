@@ -124,9 +124,18 @@ html[data-theme="dark"] .cp-theme-mgmt {
   box-shadow: none !important;
 }
 
-.cp-theme-mgmt .cp-nav a.is-active::before {
-  display: none !important;
-  content: none !important;
+.cp-theme-mgmt .cp-nav a.is-active::before,
+.cp-theme-mgmt .cp-nav-menu > .cp-nav-summary.is-active::before,
+.cp-theme-mgmt .cp-nav-direct.is-active::before {
+  display: block !important;
+  content: "" !important;
+  position: absolute;
+  left: 0;
+  top: 20%;
+  bottom: 20%;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--cp-sidebar-active-indicator, #c6a15b);
 }
 
 .cp-theme-mgmt .cp-nav-group[open] > .cp-nav-group-body {

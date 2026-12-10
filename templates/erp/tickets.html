@@ -3,8 +3,10 @@
 {% block heading %}{% translate "Ticketlər" %}{% endblock %}
 {% block content %}
 <div class="flex gap-2 mb-4" style="justify-content:flex-end;">
+  {% if request.user.role == "service_desk" or request.user.role == "admin" %}
   {% url 'erp:ticket_create' as ticket_create_url %}
   <a class="cp-btn" href="{{ ticket_create_url|with_from:request }}">{% translate "Yeni ticket" %}</a>
+  {% endif %}
 </div>
 <div class="ticket-tabs mb-4">
   {% for item in ticket_tabs %}

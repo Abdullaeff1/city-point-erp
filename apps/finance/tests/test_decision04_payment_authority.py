@@ -113,6 +113,9 @@ class Decision04PaymentAuthorityTests(TestCase):
 
     def test_incoming_finance_cancels_legacy_ar_without_double_post(self):
         co = ResidentCompany.objects.create(name="D04 Co", slug="d04-co", portal_active=True)
+        from apps.finance.tests.rent_ar_fixtures import assign_test_rent_ar
+
+        assign_test_rent_ar(co)
         party = party_for_company(co, ensure=True)
         charge = Charge.objects.create(
             party=party,

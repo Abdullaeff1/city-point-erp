@@ -185,7 +185,7 @@ def build_supply_dashboard(user) -> dict:
         _link(_("Müraciətlər"), "erp:tickets", icon="ticket"),
         _link(_("İş sifarişləri"), "erp:work_orders", icon="wrench"),
         _link(
-            _("Yeni iş tapşırığı"),
+            _("Yeni iş sifarişi"),
             "erp:work_order_create",
             icon="plus",
             mutate_perm="work_order.create",
@@ -284,15 +284,17 @@ def _supply_action_queues(user) -> list[dict]:
 
 
 def Q_material_wait():
-    """Q filter for WOs with recorded material requirement (linked open PR / material cost line)."""
+    """Q filter for WOs with recorded material requirement (lines / open PR / cost)."""
     from django.db.models import Q
 
     from apps.maintenance.models import CostLineKind
 
-    # Evidence: open purchase request on the WO, or a material cost line.
+    # Evidence: material line, open purchase request on the WO, or a material cost line.
     return (
-        Q(purchase_requests__isnull=False) & ~Q(purchase_requests__status="cancelled")
-    ) | Q(cost_lines__kind=CostLineKind.MATERIAL)
+        Q(material_requirements__isnull=False)
+        | (Q(purchase_requests__isnull=False) & ~Q(purchase_requests__status="cancelled"))
+        | Q(cost_lines__kind=CostLineKind.MATERIAL)
+    )
 
 
 def build_facility_dashboard(user) -> dict:

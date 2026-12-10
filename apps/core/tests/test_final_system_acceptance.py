@@ -89,6 +89,9 @@ class FinalSystemSevenFlowsTests(TestCase):
         self.company = ResidentCompany.objects.create(
             name="FSA Co", slug="fsa-co", portal_active=True, status="active", is_internal=False
         )
+        from apps.finance.tests.rent_ar_fixtures import assign_test_rent_ar
+
+        assign_test_rent_ar(self.company)
         self.party = party_for_company(self.company, ensure=True)
         building = Building.objects.create(code="FSAB", name="FSAB")
         floor = Floor.objects.create(building=building, code="F1", name="1")
@@ -357,10 +360,11 @@ class FinalSystemSevenFlowsTests(TestCase):
 class FinalSystemReportingBoundsTests(TestCase):
     def setUp(self):
         seed_minimal_coa()
-        self.party = party_for_company(
-            ResidentCompany.objects.create(name="FSA Bound", slug="fsa-b", portal_active=True),
-            ensure=True,
-        )
+        # Rezident kartı olmayan party → qlobal AR rolu (alternativ mapping testi);
+        # kartı olan rezidentlərdə icarə subhesabı məcburidir (apps.finance.rent_ar).
+        from apps.parties.models import Party, PartyType
+
+        self.party = Party.objects.create(legal_name="FSA Bound", party_type=PartyType.ORGANIZATION)
         building = Building.objects.create(code="FSARB", name="FSARB")
         floor = Floor.objects.create(building=building, code="F1", name="1")
         self.space = Space.objects.create(

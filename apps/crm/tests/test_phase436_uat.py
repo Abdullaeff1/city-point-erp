@@ -694,6 +694,10 @@ class Phase436PortalInvoiceIsolationTests(TestCase):
         seed_rbac_catalog()
         self.co_a = ResidentCompany.objects.create(name="InvA", slug="inv-a-436", voen="111")
         self.co_b = ResidentCompany.objects.create(name="InvB", slug="inv-b-436", voen="222")
+        from apps.finance.tests.rent_ar_fixtures import assign_test_rent_ar
+
+        assign_test_rent_ar(self.co_a)
+        assign_test_rent_ar(self.co_b)
         self.party_a = Party.objects.create(
             legal_name="InvA", party_type=PartyType.ORGANIZATION, legacy_resident_company=self.co_a
         )

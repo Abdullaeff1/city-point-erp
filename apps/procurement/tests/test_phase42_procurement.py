@@ -1,9 +1,12 @@
 """Phase 4.2.3 — WO shortage→PR, approval limits, receive, warehouse confirm ACL."""
 
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
+from threading import Barrier
 
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase
+from django.db import connection
+from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
 
 from apps.accounts.models import Role
@@ -63,6 +66,14 @@ class Phase42ProcurementWarehouseTests(TestCase):
             role=Role.SERVICE_DESK,
             defaults={"max_amount": Decimal("1000"), "is_active": True},
         )
+
+    def test_numbering_continues_existing_series_and_does_not_reuse_deleted_code(self):
+        PurchaseRequest.objects.create(code="PR-7300", title="Historical PR")
+        first = ProcurementService.create_pr_for_work_order(self.wo, actor=self.fm, description="A", qty=1)
+        self.assertEqual(first.code, "PR-7301")
+        first.delete()
+        second = ProcurementService.create_pr_for_work_order(self.wo, actor=self.fm, description="B", qty=1)
+        self.assertEqual(second.code, "PR-7302")
 
     def test_fm_can_confirm_issue_mgmt_cannot(self):
         self.assertTrue(can_confirm_warehouse_issue(self.fm))
@@ -176,3 +187,21 @@ class Phase42ProcurementWarehouseTests(TestCase):
         self.assertIsNotNone(issue)
         self.stock.refresh_from_db()
         self.assertEqual(self.stock.reserved_quantity, Decimal("1"))
+
+
+class ProcurementNumberConcurrencyTests(TransactionTestCase):
+    def test_concurrent_first_requests_continue_the_existing_series(self):
+        wo = WorkOrder.objects.create(code="WO-SERIAL", title="Number allocation")
+        PurchaseRequest.objects.create(code="PR-8100", title="Historical PR")
+        start = Barrier(2)
+
+        def create_request(description):
+            try:
+                start.wait(timeout=10)
+                return ProcurementService.create_pr_for_work_order(wo, actor=None, description=description, qty=1).code
+            finally:
+                connection.close()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            codes = set(pool.map(create_request, ["A", "B"]))
+        self.assertEqual(codes, {"PR-8101", "PR-8102"})

@@ -49,6 +49,7 @@ urlpatterns = [
     ),
     path("patrol/", views_patrol.PatrolListView.as_view(), name="patrol_list"),
     path("patrol/new/", views_patrol.PatrolCreateView.as_view(), name="patrol_create"),
+    path("patrol/delete/", views_patrol.PatrolDeleteView.as_view(), name="patrol_delete"),
     path("patrol/<int:pk>/", views_patrol.PatrolDetailView.as_view(), name="patrol_detail"),
     path("patrol/<int:pk>/word/", views_patrol.PatrolWordExportView.as_view(), name="patrol_word"),
     path("devices/", views_plans.DeviceListView.as_view(), name="devices"),

@@ -1,5 +1,6 @@
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
@@ -7,6 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import Role
+from apps.core.services import DomainError
 from apps.crm.access import can_mutate_crm, can_view_crm
 from apps.crm.mapping import map_pipeline_stage, map_source, legacy_status_to_fields
 from apps.crm.models import (
@@ -159,7 +161,21 @@ class CrmLeadFlowTests(TestCase):
             CrmOfferService.send_offer(version, actor=self.sales, sent_to="x@y.az")
         CrmOfferService.request_send_approval(version, actor=self.sales)
         CrmOfferService.decide_approval(version, actor=self.manager, approved=True)
-        CrmOfferService.send_offer(version, actor=self.sales, sent_to="x@y.az")
+        with self.settings(CRM_OFFER_SEND_EMAIL=True), patch.object(
+            version.pdf_file.storage, "open", side_effect=FileNotFoundError
+        ), self.captureOnCommitCallbacks(execute=True) as callbacks:
+            with self.assertRaisesMessage(DomainError, "PDF faylı oxunmadı"):
+                CrmOfferService.send_offer(version, actor=self.sales, sent_to="x@y.az")
+        self.assertEqual(callbacks, [])
+        offer.refresh_from_db()
+        self.assertEqual(offer.status, OfferStatus.APPROVED)
+        from django.core import mail
+
+        with self.settings(CRM_OFFER_SEND_EMAIL=True), self.captureOnCommitCallbacks(execute=True):
+            CrmOfferService.send_offer(version, actor=self.sales, sent_to="x@y.az")
+        attachment, = mail.outbox[-1].attachments
+        self.assertEqual(attachment[2], "application/pdf")
+        self.assertTrue(attachment[1].startswith(b"%PDF"))
         offer.refresh_from_db()
         version.refresh_from_db()
         self.assertEqual(offer.status, OfferStatus.SENT)

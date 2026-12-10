@@ -2,10 +2,36 @@
 {% load i18n %}
 {% block heading %}{% translate "Mərtəbə yoxlaması" %}{% endblock %}
 {% block content %}
-<div class="flex gap-2 mb-4 patrol-actions" style="align-items:center;justify-content:space-between;">
-  <p class="cp-meta" style="margin:0;">{% translate "Hər gecə bir vərəqdir: axşam 20:00 və 22:00, səhər 00:00–06:00." %}</p>
+<div class="patrol-list-toolbar mb-4">
+  <p class="cp-meta patrol-list-toolbar__hint">{% translate "Hər gecə bir vərəqdir: axşam 20:00 və 22:00, səhər 00:00–06:00." %}</p>
   {% if can_edit %}
-  <a class="cp-btn" href="{% url 'security:patrol_create' %}">{% translate "Yeni yoxlama" %}</a>
+  <div class="patrol-list-toolbar__actions">
+    <a class="cp-btn patrol-list-create" href="{% url 'security:patrol_create' %}">
+      <i data-lucide="plus" width="16" height="16" aria-hidden="true"></i>
+      {% translate "Yeni yoxlama" %}
+    </a>
+    {% if rows %}
+    <form method="post" action="{% url 'security:patrol_delete' %}" class="patrol-delete-group"
+          onsubmit="return confirm('{% translate "Seçilmiş gecənin yoxlama vərəqi silinəcək. Davam edilsin?" %}');">
+      {% csrf_token %}
+      <label class="patrol-delete-group__field">
+        <span class="visually-hidden">{% translate "Silinəcək gecə" %}</span>
+        <select class="cp-input" name="sheet_id" required aria-label="{% translate 'Silinəcək gecə' %}">
+          <option value="" disabled selected>{% translate "Gecə seçin" %}</option>
+          {% for row in rows %}
+          <option value="{{ row.sheet.pk }}">
+            {{ row.sheet.night_date|date:"d.m.Y" }} — {{ row.sheet.get_status_display }}
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+      <button type="submit" class="patrol-delete-btn">
+        <i data-lucide="trash-2" width="15" height="15" aria-hidden="true"></i>
+        {% translate "Sil" %}
+      </button>
+    </form>
+    {% endif %}
+  </div>
   {% endif %}
 </div>
 <div class="cp-card" style="padding:8px 0;">

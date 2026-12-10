@@ -1,0 +1,7 @@
+{% extends "finance/base.html" %}
+{% load i18n %}
+{% block page_title %}{% translate "Müqavilə müraciətləri" %}{% endblock %}
+{% block heading %}{% translate "Müqavilə müraciətləri" %}{% if list_total != None %} <span class="crm-page-count">{{ list_total }}</span>{% endif %}{% endblock %}
+{% block content %}
+{% include "partials/lease_applications_list.html" %}
+{% endblock %}

@@ -124,8 +124,10 @@ class ApprovalsView(PermissionRequiredMixin, RoleRequiredMixin, TemplateView):
                     f"{payload.get('current_code') or '—'} → "
                     f"{payload.get('proposed_code') or '—'}"
                 )
-                req.view_url = reverse("finance:accounts")
-                req.view_label = _("Hesablar")
+                # Hesablar lives in the Finance portal, which Management cannot enter —
+                # the code change above is the whole record; no cross-portal link.
+                req.view_url = None
+                req.view_label = ""
             elif req.workflow_code in {WF_PROCUREMENT_PR, WF_PROCUREMENT_COMMIT}:
                 is_commit = req.workflow_code == WF_PROCUREMENT_COMMIT
                 req.kind_label = (

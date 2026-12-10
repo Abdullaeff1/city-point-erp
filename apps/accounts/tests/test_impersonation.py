@@ -82,8 +82,8 @@ class RoleSwitchTests(TestCase):
         self.client.force_login(self.desk)
         res = self.client.get("/erp/", follow=True)
         self.assertEqual(res.status_code, 200)
-        # Helpdesk preferred landing is department dashboard (tickets remain reachable).
-        self.assertEqual(res.request["PATH_INFO"], "/erp/dashboards/helpdesk/")
+        # Helpdesk/Facility were retired into the single Təchizat portal (supply dashboard).
+        self.assertEqual(res.request["PATH_INFO"], "/erp/dashboards/supply/")
         self.assertNotContains(res, "Kart sifarişləri")
 
     def test_reception_cannot_start_switch(self):

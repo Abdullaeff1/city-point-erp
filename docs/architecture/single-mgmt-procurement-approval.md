@@ -27,3 +27,11 @@
 - Proses və öhdəlik `ApprovalRequest` tarixçəsi saxlanılır.
 - Settlement bank ref + unposted JE + `payment_consumed` öhdəlik payload-unda.
 - Təkrar bank ref və digər təchizatçının həddindən istifadə bloklanır.
+
+## Maliyyə: «Təsdiqlənmiş alışlar» növbəsi
+
+- **Mənbə:** təsdiqlənmiş (`approved`) və doğrulanmış pul əsası olan `procurement.commitment`. Proses-only, gözləyən və rədd edilmiş qərarlar daxil deyil. Ayrıca cədvəl və miqrasiya yoxdur — növbə hər açılışda mövcud PR / PO / mal qəbulu / AP faktura / ödəniş qeydlərindən hesablanır (`apps/finance/approved_purchases.py`).
+- **Bildiriş:** təsdiq anında (qərarla eyni tranzaksiyada) hər aktiv Mühasibə bir dəfə (`finance.approved_purchase.{approval_id}.{user_id}`); yalnız göstəricidir, növbənin mənbəyi deyil. Oxundu/silindi alışı itirmir. Geri alınan təsdiq bildiriş yaratmır.
+- **Üç məbləğ ayrıdır:** Rəhbərliyin təsdiqlədiyi məbləğ; tanınmış, ödənilməmiş öhdəlik (RECOGNIZED faktura − ödəniş); qalan ödəniş icazəsi (təchizatçı üzrə `payment_consumed`). Bir təchizatçının həddi digərinin fakturasına keçmir.
+- **Bağlanma:** alış yalnız hər təchizatçı payında açıq iş qalmadıqda «Tamamlanıb» olur. Açıq iş: sifariş yoxdur, qəbul gözləyir (CANCELLED/CLOSED PO və SKU-suz sətir istisna), HOLD/DRAFT/MATCHED faktura, fakturasız qəbul olunmuş miqdar, açıq öhdəlik. İstifadə olunmamış hədd özü başqa heç bir qayda yaratmır: yalnız buraxılmış mükafat (`is_active=False`) və ləğv edilmiş PO payı «buraxılıb» sayılır.
+- **Sərhəd:** növbə və bildiriş PO, qəbul, faktura, öhdəlik, ödəniş və jurnal yaratmır.

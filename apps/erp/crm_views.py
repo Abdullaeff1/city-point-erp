@@ -15,6 +15,7 @@ from django.views import View
 from django.views.generic import DetailView, ListView, TemplateView
 
 from apps.accounts.mixins import CrmAccessMixin
+from apps.accounts.models import Role
 from apps.core.services import DomainError
 from apps.crm.access import can_approve_offer, can_mutate_crm, can_review_lease_application
 from apps.crm.models import (
@@ -33,6 +34,7 @@ from apps.crm.models import (
     Qualification,
     RecordStatus,
 )
+from apps.crm import lease_app_portal
 from apps.crm.pipeline import pipeline_strip_counts
 from apps.crm.reports import (
     build_crm_funnel_report,
@@ -647,183 +649,74 @@ class CrmOfferVersionPdfView(CrmAccessMixin, View):
         return response
 
 
-class CrmLeaseApplicationListView(CrmAccessMixin, ListView):
+class _LeaseApplicationErpPortalMixin(CrmAccessMixin):
+    """CRM-shell lease-application pages. The accountant works in Finance, not here."""
+
+    finance_url_name = ""
+
+    def dispatch(self, request, *args, **kwargs):
+        user = request.user
+        if user.is_authenticated and getattr(user, "role", None) == Role.ACCOUNTANT:
+            # Old CRM bookmarks / notification URLs land in the Finance-owned page.
+            target = reverse(self.finance_url_name, kwargs=kwargs)
+            qs = request.META.get("QUERY_STRING", "")
+            return redirect(f"{target}?{qs}" if qs else target)
+        return super().dispatch(request, *args, **kwargs)
+
+
+class CrmLeaseApplicationListView(_LeaseApplicationErpPortalMixin, ListView):
     template_name = "erp/crm_lease_applications.html"
     context_object_name = "applications"
+    paginate_by = lease_app_portal.LIST_PAGE_SIZE
+    finance_url_name = "finance:lease_applications"
 
     def get_queryset(self):
-        qs = LeaseApplication.objects.select_related(
-            "offer", "space", "lease", "opportunity", "submitted_by"
-        ).order_by("-created_at")
-        status = self.request.GET.get("status")
-        if status:
-            qs = qs.filter(status=status)
-        # Accountant queue focus
-        if can_review_lease_application(self.request.user) and self.request.GET.get("queue") == "1":
-            qs = qs.filter(
-                status__in=(
-                    LeaseApplicationStatus.SUBMITTED_TO_ACCOUNTING,
-                    LeaseApplicationStatus.UNDER_REVIEW,
-                    LeaseApplicationStatus.LEASE_DRAFT_CREATED,
-                )
-            )
-        return qs
+        return lease_app_portal.lease_application_queryset(self.request.user, self.request.GET)
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx.update(_pipeline_ctx("applications"))
         ctx["can_mutate"] = can_mutate_crm(self.request.user)
         ctx["can_review"] = can_review_lease_application(self.request.user)
-        ctx["statuses"] = LeaseApplicationStatus.choices
-        ctx["filters"] = self.request.GET
-        status = self.request.GET.get("status") or ""
-        queue = self.request.GET.get("queue") or ""
-        base = LeaseApplication.objects.all()
-        total = base.count()
-        draft = base.filter(status=LeaseApplicationStatus.DRAFT).count()
-        returned = base.filter(status=LeaseApplicationStatus.RETURNED_FOR_CORRECTION).count()
-        accounting = base.filter(
-            status__in=(
-                LeaseApplicationStatus.SUBMITTED_TO_ACCOUNTING,
-                LeaseApplicationStatus.UNDER_REVIEW,
-                LeaseApplicationStatus.LEASE_DRAFT_CREATED,
+        list_url = reverse("erp:crm_lease_applications")
+        ctx.update(lease_app_portal.lease_application_list_context(self.request, list_url=list_url))
+        ctx["pager_qs"] = lease_app_portal.pager_querystring(self.request)
+        full_path = self.request.get_full_path()
+        for app in ctx["applications"]:
+            app.portal_detail_url = lease_app_portal.detail_url_with_from(
+                reverse("erp:crm_lease_application_detail", kwargs={"pk": app.pk}), full_path
             )
-        ).count()
-
-        def _url(*, st="", q=""):
-            params = self.request.GET.copy()
-            if st:
-                params["status"] = st
-            else:
-                params.pop("status", None)
-            if q:
-                params["queue"] = q
-            else:
-                params.pop("queue", None)
-            qs = params.urlencode()
-            return reverse("erp:crm_lease_applications") + (f"?{qs}" if qs else "")
-
-        ctx["list_total"] = total
-        ctx["kpi_items"] = [
-            _kpi(_("Müraciətlər"), total),
-            _kpi(_("Qaralama"), draft, url=_url(st=LeaseApplicationStatus.DRAFT)),
-            _kpi(_("Mühasib növbəsi"), accounting, url=_url(q="1")),
-            _kpi(_("Düzəliş"), returned, url=_url(st=LeaseApplicationStatus.RETURNED_FOR_CORRECTION)),
-        ]
-        ctx["filter_tabs"] = [
-            _tab(_("Hamısı"), _url(), status == "" and queue == "", total),
-            _tab(_("Qaralama"), _url(st=LeaseApplicationStatus.DRAFT), status == LeaseApplicationStatus.DRAFT, draft),
-            _tab(_("Mühasib"), _url(q="1"), queue == "1", accounting),
-            _tab(
-                _("Düzəliş"),
-                _url(st=LeaseApplicationStatus.RETURNED_FOR_CORRECTION),
-                status == LeaseApplicationStatus.RETURNED_FOR_CORRECTION,
-                returned,
-            ),
-        ]
+        ctx["offers_url"] = reverse("erp:crm_offers")
         return ctx
 
 
-class CrmLeaseApplicationDetailView(CrmAccessMixin, DetailView):
+class CrmLeaseApplicationDetailView(_LeaseApplicationErpPortalMixin, DetailView):
     model = LeaseApplication
     template_name = "erp/crm_lease_application_detail.html"
     context_object_name = "application"
+    finance_url_name = "finance:lease_application_detail"
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        ctx["can_mutate"] = can_mutate_crm(self.request.user)
-        ctx["can_review"] = can_review_lease_application(self.request.user)
-        ctx["bank_requisites"] = self.object.bank_requisites or {}
+        app = self.object
+        ctx.update(lease_app_portal.detail_context(self.request.user, app, mutate_ui=True))
+        ctx["offer_url"] = (
+            reverse("erp:crm_offer_detail", kwargs={"pk": app.offer_id}) if app.offer_id else ""
+        )
+        ctx["lease_url"] = (
+            reverse("erp:lease_detail", kwargs={"code": app.lease.code}) if app.lease_id else ""
+        )
+        ctx["list_url"] = lease_app_portal.safe_return_to_list(
+            self.request, reverse("erp:crm_lease_applications")
+        )
         return ctx
 
     def post(self, request, *args, **kwargs):
         app = self.get_object()
-        action = request.POST.get("action")
-        try:
-            if action == "update":
-                is_legal = request.POST.get("is_legal_entity", "1") == "1"
-                checklist = {
-                    "voen": request.POST.get("chk_voen") == "on",
-                    "bank": request.POST.get("chk_bank") == "on",
-                }
-                if is_legal:
-                    checklist["registry"] = request.POST.get("chk_registry") == "on"
-                else:
-                    checklist["registry"] = False
-                LeaseApplicationService.update_draft(
-                    app,
-                    actor=request.user,
-                    data={
-                        "person_name": request.POST.get("person_name", ""),
-                        "tax_id": request.POST.get("tax_id", ""),
-                        "legal_address": request.POST.get("legal_address", ""),
-                        "actual_address": request.POST.get("actual_address", ""),
-                        "floor_label": request.POST.get("floor_label", ""),
-                        "space_label": request.POST.get("space_label", ""),
-                        "use_purpose": request.POST.get("use_purpose", ""),
-                        "rent_rate_per_m2": _dec(request.POST.get("rent_rate_per_m2")),
-                        "monthly_rent_net": _dec(request.POST.get("monthly_rent_net")),
-                        "deposit_amount": _dec(request.POST.get("deposit_amount")),
-                        "rent_free_note": request.POST.get("rent_free_note", ""),
-                        "cleaning_included": request.POST.get("cleaning_included") == "on",
-                        "tea_service_included": request.POST.get("tea_service_included") == "on",
-                        "lease_start": parse_date(request.POST.get("lease_start") or "") or None,
-                        "lease_end": parse_date(request.POST.get("lease_end") or "") or None,
-                        "application_date": parse_date(request.POST.get("application_date") or "")
-                        or None,
-                        "bank_requisites": {
-                            "currency": request.POST.get("bank_currency", ""),
-                            "bank_name": request.POST.get("bank_name", ""),
-                            "branch_code": request.POST.get("bank_branch_code", ""),
-                            "voen": request.POST.get("bank_voen", ""),
-                            "swift": request.POST.get("bank_swift", ""),
-                            "current_account": request.POST.get("bank_current_account", ""),
-                            "correspondent": request.POST.get("bank_correspondent", ""),
-                        },
-                        "fit_out_notes": request.POST.get("fit_out_notes", ""),
-                        "extra_notes": request.POST.get("extra_notes", ""),
-                        "signer_title_name": request.POST.get("signer_title_name", ""),
-                        "sales_notes": request.POST.get("sales_notes", ""),
-                        "is_legal_entity": is_legal,
-                        "attachment_checklist": checklist,
-                    },
-                )
-                messages.success(request, "Forma yeniləndi.")
-            elif action == "submit":
-                LeaseApplicationService.submit_to_accounting(app, actor=request.user)
-                messages.success(request, "Mühasibə göndərildi.")
-            elif action == "accept":
-                LeaseApplicationService.accountant_accept(
-                    app, actor=request.user, notes=request.POST.get("accountant_notes", "")
-                )
-                messages.success(request, "Baxışa alındı.")
-            elif action == "return":
-                LeaseApplicationService.accountant_return(
-                    app, actor=request.user, notes=request.POST.get("accountant_notes", "")
-                )
-                messages.success(request, "Düzəlişə qaytarıldı.")
-            elif action == "lease_draft":
-                app = LeaseApplicationService.create_lease_draft(app, actor=request.user)
-                messages.success(request, f"İcarə qaralaması: {app.lease.code if app.lease_id else ''}")
-            elif action == "cancel":
-                LeaseApplicationService.cancel_lease_application(
-                    app, actor=request.user, reason=request.POST.get("reason", "")
-                )
-                messages.success(request, "Müraciət ləğv edildi.")
-            elif action == "fitout_wo":
-                wo = LeaseApplicationService.create_fit_out_work_order(
-                    app,
-                    actor=request.user,
-                    pay_note=request.POST.get("pay_note", ""),
-                )
-                messages.success(request, f"Fit-out iş əmri: {wo.code}")
-            elif action == "complete":
-                LeaseApplicationService.mark_signed_and_complete(app, actor=request.user)
-                messages.success(request, "Tamamlandı — imzalanmış sənədlər qeyd olundu.")
-        except Exception as exc:  # noqa: BLE001
-            messages.error(request, str(exc))
+        app = lease_app_portal.apply_lease_application_action(
+            request, app, allowed_actions=lease_app_portal.ALL_ACTIONS
+        )
         return redirect("erp:crm_lease_application_detail", pk=app.pk)
-
 
 class CrmReportView(CrmAccessMixin, TemplateView):
     template_name = "erp/crm_reports.html"

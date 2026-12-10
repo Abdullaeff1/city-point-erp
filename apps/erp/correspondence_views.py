@@ -32,6 +32,7 @@ from apps.documents.models import (
 )
 from apps.documents.services import DocumentService
 from apps.rbac.services import require_permission, user_has_permission
+from apps.residents.membership import current_resident_companies
 from apps.residents.models import ResidentCompany
 from apps.tickets.models import TicketDepartment
 
@@ -73,7 +74,7 @@ class CorrespondenceListView(PermissionRequiredMixin, StaffRequiredMixin, Templa
             {
                 "rows": qs,
                 "filters": filters,
-                "companies": ResidentCompany.objects.filter(status="active").order_by("name")[:300],
+                "companies": current_resident_companies().order_by("name")[:300],
                 "departments": TicketDepartment.objects.order_by("name"),
                 "status_choices": CorrespondenceStatus.choices,
                 "can_edit": user_has_permission(request.user, "document.edit"),

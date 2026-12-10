@@ -102,6 +102,9 @@ class PortalInvoiceTotalsTests(TestCase):
         self.company = ResidentCompany.objects.create(
             name="Inv Co", slug="inv-co", portal_active=True
         )
+        from apps.finance.tests.rent_ar_fixtures import assign_test_rent_ar
+
+        assign_test_rent_ar(self.company)
         self.party = party_for_company(self.company, ensure=True)
         self.user = User.objects.create_user(
             username="inv-u",
@@ -150,6 +153,10 @@ class PortalInvoiceDetailAndOfficialPdfTests(TestCase):
         seed_minimal_coa()
         self.c1 = ResidentCompany.objects.create(name="Det A", slug="det-a", portal_active=True)
         self.c2 = ResidentCompany.objects.create(name="Det B", slug="det-b", portal_active=True)
+        from apps.finance.tests.rent_ar_fixtures import assign_test_rent_ar
+
+        assign_test_rent_ar(self.c1)
+        assign_test_rent_ar(self.c2)
         self.p1 = party_for_company(self.c1, ensure=True)
         self.p2 = party_for_company(self.c2, ensure=True)
         self.user = User.objects.create_user(

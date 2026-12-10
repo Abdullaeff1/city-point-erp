@@ -14,9 +14,11 @@ from apps.comms.models import Notification
 from apps.core.search import filter_text_search
 from apps.reception.models import GuestVisit, VisitStatus
 from apps.reception.services import (
+    apply_visit_focus,
     filter_visits,
     id_pending_queryset,
     inside_overdue_queryset,
+    parse_focus_visit_id,
     today_visits_queryset,
     visits_queryset_for_range,
 )
@@ -643,14 +645,15 @@ class GuestsView(SecurityPortalMixin, TemplateView):
             base = range_base.filter(status=VisitStatus.INSIDE)
         else:
             base = range_base
-        visits = list(
-            filter_visits(
-                base,
-                q=q,
-                status="" if status in {"inside", "inside_overdue", "id_pending"} else status,
-                company_id=company_id or None,
-                id_not_returned=id_not_returned,
-            )
+        visits = filter_visits(
+            base,
+            q=q,
+            status="" if status in {"inside", "inside_overdue", "id_pending"} else status,
+            company_id=company_id or None,
+            id_not_returned=id_not_returned,
+        )
+        visits, focus_ctx = apply_visit_focus(
+            visits, visit_id=parse_focus_visit_id(self.request.GET.get("visit"))
         )
         stats = _guest_stats(visits)
         ctx.update(
@@ -671,6 +674,7 @@ class GuestsView(SecurityPortalMixin, TemplateView):
                 "selected_date": selected_date,
                 "is_today": journal_single_day and export_from == today,
                 **stats,
+                **focus_ctx,
             }
         )
         return ctx

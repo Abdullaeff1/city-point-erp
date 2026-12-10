@@ -304,6 +304,45 @@ class FloorPatrolTests(TestCase):
         )
         self.assertFalse(FloorPatrolRound.objects.filter(sheet=first, floor_code="12").exists())
 
+    def test_security_can_delete_selected_night_sheet(self):
+        sheet = self._open(floors=["2", "7"])
+        sheet_id = sheet.pk
+        self.assertTrue(FloorPatrolRound.objects.filter(sheet_id=sheet_id).exists())
+        self.client.force_login(self.security)
+        list_page = self.client.get(reverse("security:patrol_list"))
+        self.assertContains(list_page, "Sil")
+        self.assertContains(list_page, reverse("security:patrol_delete"))
+        response = self.client.post(
+            reverse("security:patrol_delete"),
+            {"sheet_id": str(sheet_id)},
+        )
+        self.assertRedirects(response, reverse("security:patrol_list"))
+        self.assertFalse(FloorPatrolSheet.objects.filter(pk=sheet_id).exists())
+        self.assertFalse(FloorPatrolRound.objects.filter(sheet_id=sheet_id).exists())
+        log = AuditLog.objects.filter(action="floor_patrol.deleted").latest("id")
+        self.assertEqual(log.actor_id, self.security.pk)
+        self.assertEqual(log.source, "security")
+        self.assertEqual(str(log.old_values.get("night_date")), "2026-10-20")
+
+    def test_management_cannot_delete_patrol_sheet(self):
+        from apps.accounts.routing import home_url_for
+        from apps.accounts.test_utils import assert_soft_denied
+
+        sheet = self._open(floors=["2"])
+        self.client.force_login(self.management)
+        response = self.client.post(
+            reverse("security:patrol_delete"),
+            {"sheet_id": str(sheet.pk)},
+        )
+        assert_soft_denied(
+            self,
+            self.client,
+            response,
+            self.management,
+            expected_url=home_url_for(self.management),
+        )
+        self.assertTrue(FloorPatrolSheet.objects.filter(pk=sheet.pk).exists())
+
     def test_integrity_error_returns_existing_sheet(self):
         sheet, _created = open_or_create_sheet(
             night_date=date(2026, 10, 20), floor_codes=["2"], user=self.security

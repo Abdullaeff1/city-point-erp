@@ -4,6 +4,11 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 
+class ProcurementNumberSequence(models.Model):
+    prefix = models.CharField(max_length=8, primary_key=True)
+    last_number = models.PositiveBigIntegerField(default=1000)
+
+
 class PRStatus(models.TextChoices):
     DRAFT = "draft", _("Draft")
     SUBMITTED = "submitted", _("Submitted")

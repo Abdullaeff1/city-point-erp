@@ -13,25 +13,25 @@
 }
 
 .cp-proc-desk {
-  --proc-hero-from: #203344;
-  --proc-hero-to: #264c50;
-  --proc-hero-muted: #a8cebf;
+  --proc-hero-from: #1c2437;
+  --proc-hero-to: #353591;
+  --proc-hero-muted: #c6a15b;
   --proc-card-border: #dbe1e2;
   --proc-ink: var(--cp-text, #1c2938);
   --proc-muted: var(--cp-text-muted, #526571);
   --proc-table-head: #61717d;
-  --proc-row-sel: #eef5f2;
-  --proc-name: #234e50;
+  --proc-row-sel: var(--cp-selection-bg, #f4ecd9);
+  --proc-name: #353591;
   --proc-pill-bg: #e5f2eb;
   --proc-pill-fg: #305d48;
   --proc-warn-bg: #fbecd5;
   --proc-warn-fg: #865509;
-  --proc-detail-accent: #749d8d;
-  --proc-big: #234b43;
+  --proc-detail-accent: #353591;
+  --proc-big: #2a2a74;
   --proc-dot-quotes: #7895b4;
   --proc-dot-mgmt: #cf9648;
   --proc-dot-receive: #8a6d5b;
-  --proc-focus: var(--cp-focus-ring, #328aa2);
+  --proc-focus: var(--cp-focus-ring, rgba(53, 53, 145, 0.42));
   --proc-radius: 14px;
   --proc-card-bg: var(--cp-surface, #fff);
   color: var(--proc-ink);

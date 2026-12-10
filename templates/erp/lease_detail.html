@@ -282,13 +282,6 @@
           </dd>
         </div>
         {% endif %}
-        {% if can_view_finance %}
-        <div>
-          <dt class="cp-meta">{% translate "Maliyyə" %}</dt>
-          <dd><a href="{% url 'finance:invoices' %}">{% translate "Fakturalar" %}</a>
-            · <a href="{% url 'finance:home' %}">{% translate "Maliyyə paneli" %}</a></dd>
-        </div>
-        {% endif %}
         {% if lease.parent_lease_id %}
         <div>
           <dt class="cp-meta">{% translate "Əsas müqavilə" %}</dt>

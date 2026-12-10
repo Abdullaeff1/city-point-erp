@@ -272,15 +272,18 @@ def build_dashboard(*, today=None) -> dict:
         seed_minimal_coa()
         ar_code = code_for("ar")
         if Account.objects.filter(code=ar_code, is_active=True).exists():
+            from apps.accounting.coa import ar_ledger_codes
+
+            ar_codes = ar_ledger_codes()  # AR rolu + 214 icarə subhesabları
             debit = (
                 JournalLine.objects.filter(
-                    entry__posted=True, account__code=ar_code
+                    entry__posted=True, account__code__in=ar_codes
                 ).aggregate(s=Sum("debit"))["s"]
                 or Decimal("0")
             )
             credit = (
                 JournalLine.objects.filter(
-                    entry__posted=True, account__code=ar_code
+                    entry__posted=True, account__code__in=ar_codes
                 ).aggregate(s=Sum("credit"))["s"]
                 or Decimal("0")
             )

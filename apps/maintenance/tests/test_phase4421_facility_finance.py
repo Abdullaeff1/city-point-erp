@@ -63,7 +63,8 @@ class Phase4421AccountantLeaseAppNavTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         body = resp.content.decode()
         self.assertIn("Müqavilə müraciətləri", body)
-        self.assertIn(reverse("erp:crm_lease_applications"), body)
+        self.assertIn(reverse("finance:lease_applications"), body)
+        self.assertNotIn(reverse("erp:crm_lease_applications"), body)
         self.assertIn("queue=1", body)
 
     def test_accountant_opens_queue_and_detail(self):
@@ -72,11 +73,18 @@ class Phase4421AccountantLeaseAppNavTests(TestCase):
             status=LeaseApplicationStatus.SUBMITTED_TO_ACCOUNTING,
         )
         self.client.force_login(self.acct)
-        queue = self.client.get(reverse("erp:crm_lease_applications") + "?queue=1")
+        queue = self.client.get(reverse("finance:lease_applications") + "?queue=1")
         self.assertEqual(queue.status_code, 200)
         self.assertContains(queue, "P4421 Applicant")
-        detail = self.client.get(reverse("erp:crm_lease_application_detail", kwargs={"pk": app.pk}))
+        detail = self.client.get(reverse("finance:lease_application_detail", kwargs={"pk": app.pk}))
         self.assertEqual(detail.status_code, 200)
+        # Old CRM bookmarks land in the Finance-owned page, never the CRM shell.
+        old = self.client.get(reverse("erp:crm_lease_applications") + "?queue=1")
+        self.assertRedirects(
+            old,
+            reverse("finance:lease_applications") + "?queue=1",
+            fetch_redirect_response=False,
+        )
 
     def test_sales_finance_home_denied(self):
         self.client.force_login(self.sales)

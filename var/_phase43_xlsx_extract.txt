@@ -1,0 +1,576 @@
+shared_strings=3535
+sheets=[(' Ümumi müştərilər ', 'rId1'), ('Pərvanə x müştəriləri', 'rId2'), ('Meeting room', 'rId3'), ('Yanvar 2026', 'rId4'), ('Fevral 2026', 'rId5'), ('Mart 2026', 'rId6'), ('Aprel 2026', 'rId7'), ('May 2026', 'rId8'), ('İyun 2026', 'rId9'), ('İyul 2026', 'rId10'), ('Avqust 2026', 'rId11'), ('Sentyabr 2026', 'rId12'), ('Oktyabr 2026', 'rId13'), ('Noyabr 2026', 'rId14')]
+=== SHEET  Ümumi müştərilər  ===
+001|502090333
+   cols=1
+002| ||  || Tarix:14.08.2025
+   cols=3
+003| || № || Şirkət adı || Əlaqəli şəxs || Əlaqə Nöm || Müraciət Tarixi || Lid mənbəyi || Tələb olunan sahə || Seçim edilən sahə || Qiymət  || Lid statusu || Nəticə || Sorğu statusu || Qeydlər
+   cols=14
+004| || 1 || Caspian Legal Center MMC || Fərid || (+994 50) 289 89 73 || 9/9/2025 || Targeting reklamı || 150-200 kv  || 175 kv  7-ci m || 33 AZN+ƏDV || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır ||  6-cı gün gəlib baxış keçiriləcək əlaqə saxla . Zənglərə cavab verilmir.14.01.2026  cavab yox..19.01.2026  cavab yox.26.01.2026 cavab yox.
+   cols=14
+005| || 2 || Coca Cola || Zarina || - || 9/9/2025 || Soyuq zənqlər || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Dəyişiklik düşünülmür.
+   cols=14
+006| || 3 || Unicapital || - || - || 9/9/2025 || Soyuq zənqlər || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Yeni ofis tələb edilmir
+   cols=14
+007| || 4 || Noventiq  || - || - || 9/9/2025 || Soyuq zənqlər || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Yeni ofis tələb edilmir
+   cols=14
+008| || 5 || AZMADE Group || - || 010-225-06-30 || 9/10/2025 || Soyuq zənqlər || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Yeni ofis tələb edilmir
+   cols=14
+009| || 6 || Cuzdan  || - || 012-311-15-42 || 9/10/2025 || Soyuq zənqlər || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Yeni ofis tələb edilmir
+   cols=14
+010| || 7 || Interaktiv Media || - || 050-431-77-77 || 9/10/2025 || Soyuq zənqlər || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Yeni ofis tələb edilmir
+   cols=14
+011| || 8 || Push 30 || - || 050-555-30-30 || 9/10/2025 || Soyuq zənqlər || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Yeni ofis tələb edilmir
+   cols=14
+012| || 9 || Clopos || - || 070-540-10-40 || 9/10/2025 || Soyuq zənqlər || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Yeni ofis tələb edilmir
+   cols=14
+013| || 10 || AZCON Holding || - || 012-210-01-10 || 9/12/2025 || E-mail Marketing || - || - || - || - || Müştəri geri dönüş etməyib || Bağlıdır || Sales mail göndərildi. Əlaqə saxla.24.12.2025 əlaqə sxlanıldı satışa yönləndirildi lakin cavab verilmədi.
+   cols=14
+014| || 11 || Bunter travel || Valentina Asadova || 055-698-82-88 || 9/12/2025 || Birbaşa müraciət || 80-100 kv  || - || 33 AZN+ƏDV || - || Müştəri geri dönüş etməyib || Bağlıdır || Pərvanə x danışdı. 24.09.2025 Zəng çatmadı
+   cols=14
+015| || 12 || Hüquq Consulting || Orxan  || 050-328-58-36 || 9/15/2025 || Birbaşa müraciət || 190-212 kv || - || 33 AZN+ƏDV || - || - || Bağlıdır || Dəfələrlə danışıq aparıldı görüş üçün gün də təyin edildi lakin yaxınlaşıb baxılmadı.basqa yerde ofis goturduler.
+   cols=14
+016| || 13 || Baturay MMC || Niyazi Bəylərov || 050-210-01-58 || 9/15/2025 || Birbaşa müraciət || 50-100 kv  || 190 kv || 33 AZN+ƏDV || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Əlaqə saxlandı sahə böyük və baha olduğu üçün uyğun olmadı.
+   cols=14
+017| || 14 || Galery || Səyyarə İsmayılova  || 051-554-39-32 || 9/15/2025 || Birbaşa müraciət || 90-100 kv  || Kibrit bölgü || 33 AZN+ƏDV || Yeni sorğu/İşlənilir || - || Bağlıdır || Əlaqə saxlanıldı geri dönüş ediləcək. Geri dönüş edildi hələki gəlib baxxış keçirilmir. Bahadır.
+   cols=14
+018| || 15 || - || - || 010-318-78-96 || 9/15/2025 || Birbaşa müraciət || 20-30kv || - ||  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Wp- üzərindən yazılıb.
+   cols=14
+019| || 16 || Şpal zavod || Şahin || 050-413-10-33 || 9/16/2025 || Birbaşa müraciət || 100-120 kv  || Kibrit bölgü || 33 AZN+ƏDV || Sahəyə baxış keçirilib || Müştəri geri dönüş etməyib || Bağlıdır || Kiçik sahə axtarılır və lunch üçün restoran qiymətlər bahadır.
+   cols=14
+020| || 17 || Atababa Bioferm || Südabə Orucova || 050-220-25-27 || 9/16/2025 || Birbaşa görüşlər || - || - || 33 AZN+ƏDV || Sahəyə baxış keçirilib || Müştəri geri dönüş etməyib || Bağlıdır || Sahə uyğun olmadı. Yeri sahəyə köçüblər
+   cols=14
+=== SHEET Pərvanə x müştəriləri ===
+001|"CİTY POİNT" YENİ MÜŞTƏRİLƏRİN MÜRACİƏT SİYAHISI (2025 ci-il) (ÜMUMİ SİYAHI)
+   cols=1
+002|
+   cols=0
+003|
+   cols=0
+004| || Tarix:14.08.2025
+   cols=2
+005| || № || Şirkət adı || Əlaqəli şəxs || Əlaqə Nöm || Müraciət Tarixi || Lid mənbəyi || Tələb olunan sahə || Təklif edilən sahə || Qiymət || Lid statusu || Nəticə || Sorğu statusu || Qeydlər
+   cols=14
+006| || 1 || Renus Logistic || Zema  || 050-224-50-43 || 45895 || Birbaşa müraciət || 100-150 kv  ||  ||  ||  || Təklif qəbul olunmayıb || Bağlıdır || Zəngə cavab verilmir. 29.09.25 wp yazdıq chiraq plazada qalacaqlarını bildirdilər. Qiymət uyğun gəlmədi (bahadır)
+   cols=14
+007| || 2 || İneo Group  || Səkinə  || 077-499-99-88 || 45895 || Birbaşa müraciət ||  ||  ||  ||  || Təklif qəbul olunmayıb || Bağlıdır
+   cols=13
+008| || 3 || Sabah bridge || Əhməd || 050-270-33-09  || 45895 || Birbaşa müraciət || 60-70 kv || 100 kv ||  ||  || Təklif qəbul olunmayıb || Bağlıdır ||    Sahə uyğun olmadı. Qiymət uyğun gəlmədi (bahadır)
+   cols=14
+009| || 4 || Baku Business Group  || Asif  || 055-333-10-01 || 45896 || Birbaşa görüşlər || 180-300 kv  || 190 kv  ||  || Sahəyə baxış keçirilib ||  || Bağlıdır || Video göndəriş.23.10.2025 istəmir yeni yerə köçüb
+   cols=14
+010| || 5 || Solomed  || Famil Eyvazov || 050-322-93-23 || 45897 || Birbaşa görüşlər || 1800-2500 kv  || 2000 kv  ||  || Sahəyə baxış keçirilib ||  || Gözləntidə ||  Sahəyə baxış keçirildi,(-1) 1,2-ci mərtəbələr göstərildi qiymət uyğun gəlmədi (bahadır)
+   cols=14
+011| || 6 || MRT MMC  || Cavad Qədimov Vüqar Qədimov || 050-889-75-75  050-357-87-67 || 45902 || Birbaşa müraciət || 150-200 kv  || 135 kv 6-cı m || 31 AZN+ƏDV +2 || Müqavilə mərhələsində || Əməkdaşlıq təmin olunub || Açıqdır || Müqavilə imzalandı.
+   cols=14
+012| || 7 || Acecaspian  || Saida İsmayılova  || 050-418-55-14 || 45903 || E-mail Marketing ||  ||  ||  || Cavab gözlənilir || Müştəri geri dönüş etməyib || Bağlıdır || Pərvanə x mail göndərdi.09.10.2025 Parvana x danışdı noyabra xəbər ediləcək.06.11.2025 cavab yox.07.11.2025 cavab yox. 18.11.2025 dekabra qaldı pərvanə x danışdı.26.01.2026 danishildi cvb yoxdu.
+   cols=14
+013| || 8 || Xaricdə təhsil || Elnur  || 055-400-58-64 || 45904 ||  || 80-100 kv ||  ||  || Görüş təyin olunub ||  || Bağlıdır ||  Qiymət uyğun gəlmədi (bahadır)
+   cols=14
+014| || 9 ||  || Əfsanə  || 050-741-48-74 || 45904 || Birbaşa müraciət || 20 kv || 100 kv  ||  || Yeni sorğu/İşlənilir ||  || Bağlıdır ||  Sahə uyğun olmadı. Qiymət uyğun gəlmədi (bahadır)
+   cols=14
+015| || 10 || Masa kulinariya || Orxan Babayev ||  || 45904 || Yönləndirmə ||  ||  || 15 AZN+ƏDV || Sahəyə baxış keçirilib ||  || Gözləntidə || Pərvanə x yönləndirmə.Uyğun sahə yoxdur.
+   cols=14
+016| || 11 || Far Ist  || Rəşad  Nəzrin ||  || 45905 || Birbaşa görüşlər || 150-200 kv  || 182 kv 7-ci m || 33 AZN+ƏDV || Müqavilə mərhələsində || Əməkdaşlıq təmin olunub || Açıqdır || Oktyabr ayında köçmələri nəzdə tutulur. 2000 AZN beh veriləcək ilkin müqavilə biz tərəfdən imzalanıb.16.09.2025 beh verildi.03.11.2025 09.00 görüş
+   cols=14
+017| || 12 || Moon Group || Aysel Qəhramanova Banu Qədirli ||  || 45905 || Birbaşa görüşlər || 200-250 kv  || 175 kv  7-ci m || 33 AZN+ƏDV || Müqavilə mərhələsində || Əməkdaşlıq təmin olunub || Açıqdır || Müqavilə imzalanıb.
+   cols=14
+018| || 13 || Heritus MMC || Cövdət  ||  || 45908 || Birbaşa müraciət || 20-30-40 kv ||  ||  ||  || Təklif qəbul olunmayıb || Bağlıdır ||  Qiymət uyğun gəlmədi (bahadır)
+   cols=14
+019| || 14 || Tescom || Elşən  ||  || 45909 || Birbaşa müraciət || 110-130 kv || 175 kv  7-ci m || 33 AZN+ƏDV || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır ||  Sahə böyükdür və qiymət bahadır.
+   cols=14
+020| || 15 || Akifoğlu group || Fərid Baxışzadə ||  || 45909 || Birbaşa müraciət || 20-30 kv ||  || 33 AZN+ƏDV || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır ||  Böyük sahə tələb edilmir. Qiymət uyğun gəlmədi (bahadır)
+   cols=14
+=== SHEET Meeting room ===
+001|№ || Şirkət adı || Əlaqəli şəxs || Əlaqə Nöm || Müraciət Tarixi || Rent tarixi || Lid mənbəyi || Qiymət (Günlük) || Qiymət (Saatlıq) || Lid statusu || Nəticə || Sorğu statusu || Qeydlər
+   cols=13
+002|1 || İdman federassiyası || Ruslan || 050-215-01-75 || 26.11.2025 || 05.12.2025 || Birbaşa müraciət || 500 AZN+ƏDV  || 70 AZN+ƏDV  || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || 3-4 yerdən təklif alıb xəbər gözlənilir.
+   cols=13
+003|2
+   cols=1
+004|3
+   cols=1
+005|4
+   cols=1
+006|5
+   cols=1
+007|6
+   cols=1
+008|7
+   cols=1
+009|8
+   cols=1
+010|9
+   cols=1
+011|10
+   cols=1
+012|
+   cols=0
+013|
+   cols=0
+014|
+   cols=0
+015|
+   cols=0
+016|
+   cols=0
+017|
+   cols=0
+018|
+   cols=0
+019|
+   cols=0
+020|
+   cols=0
+=== SHEET Yanvar 2026 ===
+001|"City Point" ümumi müştərilər
+   cols=1
+002|
+   cols=0
+003| || № || Şirkət adı || Əlaqəli şəxs || Əlaqə Nöm || Müraciət Tarixi || Lid mənbəyi || Tələb olunan sahə || Seçim edilən sahə || Qiymət  || Lid statusu || Nəticə || Sorğu statusu || Qeydlər
+   cols=14
+004| || 1 || Filter Port  || Kənan İsgəndərov  || 051-888-11-18 || 03.01.2026 || Sosial Şəbəkə || 40-50 kv  || 120 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Vp yazıldı qiymət deyildi ama geri dönüş edilməyib hələdə.13.01.2026 cavab yox.21.01.2026 cavab yox.27.01.2026  cavab yox.17.02.2026 cavab yox.20.02.2026 cavab yox 23.02.2026 cavab yox 02.03.2026 cavab yox 11.03.2026 cavab yox 17.03.2026 cavab yox 01.04.2026  cavab yox. 07.04.2026 cavab yox 14.04.2026 cavab yox   22.04.2026 cavab yox  28.04.2026 cavab yox 05.05.2026 cavab yox  12.05.2026 cavab yox 
+   cols=14
+005| || 2 || Arazoğlu || - || 050-539-27-40 || 04.01.2026 || Sosial Şəbəkə ||  || 121 kv  || 33 AZN+ƏDV || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Qiymətlə bağlı yazılıb vp.13.01.2026 cavab yox. Geri dönüş edildi, telefon təmiri edirlər sahə onlara uyğun deyil.
+   cols=14
+006| || 3 || - || - || 070-748-35-51 || 05.01.2026 || Sosial Şəbəkə || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || insta müraciət.vp yaz zəngə cavab verilmədi.13.01.2026 cavab yox.
+   cols=14
+007| || 4 || Avis Azerbaijan  || Rafiq || 050-807-07-23 || 05.01.2025 || Sosial Şəbəkə || 250-300 kv  || 171-212 kv  || 33AZN+ƏDV  || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Gəlib baxacaq bu həftə.13.01.2026 gələn həftə xəbər edəcək.21.01.2026 qiymət bahadı ama yenə də xəbər edəcək.27.01.2026  qiymət bahadır ama yenə də xəbər edəcək.17.02.2026 hələki öz ofislərində qalmağı qərar verdilər.
+   cols=14
+008| || 5 || Tikinti şirkəti  || Gündüz || 055-399-08-51 || 05.01.2026 || Sosial Şəbəkə || 50-80 kv  || 120 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Qiymət bahadır.
+   cols=14
+009| || 6 || Coffe shop || Bahar || 050-666-30-93 || 05.01.2026 || Birbaşa müraciət || 40 kv  || 120 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Sahə və qiymət uyğun deyil.
+   cols=14
+010| || 7 || - || Solmaz || 050-261-06-03 || 05.01.2026 || Sosial Şəbəkə || 500-600 kv  || 570 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Əgər uygun olarsa geri dönüş ediləcək.13.01.2026 adboy edildi.21.01.2026  əlaqədar şöbəyə yönləndirilib cavab gözlənilir.27.01.2026 cavab yox.17.02.2026 hələki köçmürlər.
+   cols=14
+011| || 8 || - || Əli  || 077-326-19-69 || 05.01.2026 || Sosial Şəbəkə || 80 kv  || 120 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Sahə və qiymət uyğun deyil.
+   cols=14
+012| || 9 || Help Desk || Nicat  || 055-988-33-44 || 01.06.2026 || Sosial Şəbəkə || 20 kv  || 121 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Sahə uyğun deyil.
+   cols=14
+013| || 10 || Rich constructor || Mahmud  || 070-400-00-60 || 06.01.2026 || Sosial Şəbəkə || - || 121 kv || 33 AZN+ƏDV || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Sahə və qiymət uyğun deyil.
+   cols=14
+014| || 11 || - || Ramil Mirheydərov  || 055-409-00-03 || 06.01.2026 || Sosial Şəbəkə || - || 121 kv || 33 AZN+ƏDV || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Sahə və qiymət uyğun deyil.
+   cols=14
+015| || 12 || Caspian inspection company  || Tural Babayev || 055-447-74-44 || 07.01.2026 || Birbaşa müraciət || 90-110 kv  || 121 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Bağlıdır || Gəlir sahəyə baxmağa. Sahəyə baxış keçirrildi,plan göndərildi. 136 kv təklif edildi onunda planı göndərildi.13.01.2026 bu ay ərzində xəbər edəcəklər.21.01.2026  əgər alınsa bu gün gələcək 136 kv baxmağa.27.01.2026  badamdart plaza da daha ucuz tapıblar.
+   cols=14
+016| || 13 || Nativa  || Fuad  || 050-335-09-44 || 07.01.2026 || Sosial Şəbəkə || 50-60 kv  || 121 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Sahə və qiymət uyğun deyil.
+   cols=14
+017| || 14 || Təhsil mərkəzi || Fuad  || 077-730-13-01 || 07.01.2026 || Sosial Şəbəkə || 300-600 kv  || 580 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Qiymət uyğun deyil.13.01.2026 istəmir qiymət bahadı
+   cols=14
+018| || 15 || - || - || 050-697-46-69 || 08.01.2026 || Sosial Şəbəkə || - || - || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Vp müraciət cavab gözlənilir.13.01.2026 cavab yox.
+   cols=14
+019| || 16 || - || - || 055-731-15-70 || 08.01.2026 || Sosial Şəbəkə || - || - || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Vp müraciət cavab gözlənilir.13.01.2026 cavab yox.
+   cols=14
+020| || 17 || - || - || 050-444-96-99 || 08.01.2026 || Sosial Şəbəkə || - || - || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Nə şirkət nə də öz adını vermədi.Yanlız qiymət haqqda məlumat aldı vp. 13.01.2026 cavab yox. Yanlış sorğu
+   cols=14
+=== SHEET Fevral 2026 ===
+001|
+   cols=0
+002|
+   cols=0
+003| || № || Şirkət adı || Əlaqəli şəxs || Əlaqə Nöm || Müraciət Tarixi || Lid mənbəyi || Tələb olunan sahə || Seçim edilən sahə || Qiymət  || Lid statusu || Nəticə || Sorğu statusu || Qeydlər
+   cols=14
+004| || 1 || Alirok  || - || 099-642-42-99 || 02.02.2026 || Sosial Şəbəkə || - || 121 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Uyğun olsa xəbər edəcək.11.02.2026 yeni sahə götürüblər
+   cols=14
+005| || 2 || Logistika  || Rüxsarə || 010-344-31-31 || 02.02.2026 || Sosial Şəbəkə || 100-150 kv  || 121 kv  || 33 AZN+ƏDV || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Sahəyə baxmağ istəyir,xəbər edəcək.11.02.2026 türk oğlan açdı dedi geri dönüş edəcək xanım. 17.02.2026 ölkə xaricindədir 23.02.2026 cavab yox 02.03.2026 cavab yox 11.03.2026 cavab yox  geri donüş edildi hələdə gəlməyib rüxsarə x 17.03.2026 yer tapıblar
+   cols=14
+006| || 3 || Krato group  || İlkin Həmidov  || 055-231-31-32 || 02.02.2026 || Birbaşa görüşlər || 100-150 kv  || 121-135-182 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Ayın 6-sı təsisçiləri gələndə xəbər edəcək.06.02.2026  zəng etdi təsisçiləri ayın 12-si gələsi oldu xəbər edəcək özü bizə.12.02.2026 gəlir sahəyə baxmağa. 13.02.2026 1 saata xəbər edəcək.17.02.2026 marine plazaya gedirlər
+   cols=14
+007| || 4 || Nevo group  || İsmayıl || 050-313-77-77 || 05.02.2026 || Birbaşa görüşlər || 100 kv  || 75-76-135 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Əgər uyğun olarsa xəbər edəcək.11.02.2026 hələki yenilik yox17.02.2026 cavab yox 20.02.2026  istəmirlər
+   cols=14
+008| || 5 || Psixoloji merkez || Arzu || 055-482-82-88 || 07.02.2026 || Birbaşa müraciət || - || 75 kv  || 33 AZN+ƏDV || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Əgər uyğun olarsa xəbər edəcək.17.02.2026 cavab yox. 20.02.2026 cavab yox 23.02.2026 cavab yox 02.03.2026 istəmirlər bahadı
+   cols=14
+009| || 6 || Petrol || Kərəm  || 055-550-57-30 || 09.02.2026 || Birbaşa görüşlər || 70-100 kv  || 121 kv  75 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Əgər uyğun olarsa xəbər edəcək.VP planlar göndərildi 17.02.2026 yeni sahə götürüblər
+   cols=14
+010| || 7 || - || Vüqar  || 050-203-30-69 || 10.02.2026 || Birbaşa müraciət || 100-150 kv  || 121 kv 135 kv  76 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Sahəyə baxmaq üçün yaxınlaşacaq 17.02.2026 cavab yox.  geri dönüş edildi rayondadı 20.02.2026 cavab yox 23.02.2026 cavab yox 02.03.2026 birazdan zəng edəcəkmiş 11.03.2026 cavab yox geri dönüş edildi planlar göndərildi 17.03.2026 yenilik yoxdur  01.04.2026 məşğul geri dönüş edildi qiymət bahadı
+   cols=14
+011| || 8 || - || Esmira  || 051-240-57-96 || 10.02.2026 || Birbaşa müraciət || 50-100 kv  || 75-76 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Uyğun olsa xəbər edəcək. 17.02.2026 müştərisi üçün maraqlanırmış
+   cols=14
+012| || 9 || - || Orxan || 070-206-22-20 || 10.02.2026 || Birbaşa müraciət || 300-400 kv || - || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Mail göndər deyildi.13.02.2026 sahə uyğun deyilmiş.
+   cols=14
+013| || 10 || Online mağaza  || Kamran  || 051-663-63-93 || 12.02.2026 || Birbaşa müraciət || 200 kv || 212 kv || 33 AZN+ƏDV || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Uyğun olsa xəbər edəcək.17.02.2026 hələki yenilik yoxdu 20.02.2026 yenilik yoxdu 03.03.2026 cavab yox 11.03.2026  istəmirlər 
+   cols=14
+014| || 11 || ARF Construction  || Fəridə  || 050-372-27-42 || 13.02.2026 || Sosial Şəbəkə || 100 kv  || 76-121 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Cavab yox 17.02.2026 Əgər uyğun olarsa xəbər edəcək 03.03.2026 uje istəmirlər
+   cols=14
+015| || 12 || Özgüvən plast  || Şükran Umudov  || 050-706-90-78 || 13.02.2026 || Birbaşa görüşlər || 70-100 kv  || 75 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Sahəyə baxış keçirildi cavab gözlənilir. 17.02.2026  sahə böyükdür bizə deyildi
+   cols=14
+016| || 13 || Xarici şirkət  || Namiq Göyüşov  || 050-214-47-47 || 13.02.2026 || Birbaşa müraciət || 120-140 kv  || 135 kv  || 33 AZN+ƏDV || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || 16.02.2026 sahəyə baxmağa gələcək.16.02.2026 Pekinə gedir gələndə xəbər edəcəkmiş. 03.03.2026 cavab yox 11.03.2026 Çinlilər bakiya gəlməkdən qorxurlar yenə də gəlsələr apreldə xəbər edəcəkmiş 07.04.2026 13 ü gələcəklər 13.04.2026  sahəyə baxmağa gəlirlər Baxış keçirildi xəbər gözlənilir 15.04.2026 1 həftəlik yoxdu hələki baxırlar sahələrə 22.04.2026 hələ düşünülür kollektiv 28 may istəyir 28.04.2026 istəmirlər
+   cols=14
+017| || 14 || Caspian Suntrade MMC  || Muhammed  || 050-736-71-00 || 16.02.2026 || Birbaşa görüşlər || 70 kv  || 75 kv  76 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Planlar göndərildi xəbər ediləcək.03.03.2026  cavab yox 11.03.2026 yeni yer tapıblar
+   cols=14
+018| || 15 || Asbalance  || Aygün  || 055-611-35-00 || 16.02.2026 || Birbaşa müraciət || 60-70 kv  || 76 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Uyğun olarsa yaxınlaşacaq sahəyə baxmağa xəbər edəcək.03.03.2026 məşğuldu 11.03.2026 cavab yox geri donüş edildi xeber edecek 17.03.2026 cavab yox 01.04.2026 cavab yox geri dones edildi heleki istemirler
+   cols=14
+019| || 16 || Texno park  || - || 055-250-95-00 || 16.02.2026 || Birbaşa müraciət || - || 76 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Qiymət uyğun deyil.
+   cols=14
+020| || 17 || - || Tərlan  || 050-200-63-22 || 17.02.2026 || Birbaşa müraciət || 100-160 kv  || 135 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Əgər uyğun olsa gəlib sahəyə baxacaq.Sahəyə baxış keçirildi 20.02.2026 30  AZN təklif edildi cavab gözlənilir. 26.02.2026 sabah xəbər edəcək 03.03.2026  cavab yox 06.03.2026 sahə uyğun deyil.
+   cols=14
+=== SHEET Mart 2026 ===
+001| || "City Point" ümumi müştərilər
+   cols=2
+002|
+   cols=0
+003| || № || Şirkət adı || Əlaqəli şəxs || Əlaqə Nöm || Müraciət Tarixi || Lid mənbəyi || Tələb olunan sahə || Seçim edilən sahə || Qiymət  || Lid statusu || Nəticə || Sorğu statusu || Qeydlər
+   cols=14
+004| || 1 || - || - || 051-551-51-16 || 02.03.2026 || Sosial Şəbəkə || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Cavab yox.03.03.2026 cavab yox geri dönüş edildi yanlış sorğu
+   cols=14
+005| || 2 || Harvester || Mülayim  || 050-613-70-12 || 02.03.2026 || Sosial Şəbəkə || 80 kv  || 76 kv || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Məşğuldu birazdan zəng et deyildi.03.03.2026  uyğun olsa xəbər edəcək 11.03.2026 məşğuıdu geri dönüş edildi hələ gözləməlidir 18.03.2026 hələki yenilik yoxdu 01.04.2026 istəmirlər
+   cols=14
+006| || 3 || - || - || 055-517-00-68 || 02.03.2026 || Sosial Şəbəkə || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Cavab yox.03.02.2026 cavab yox. 11.03.2026 yanlış sorğu
+   cols=14
+007| || 4 || SNR Group  || Toğrul || 055-225-16-91 050-211-96-16 || 04.03.2026 || Targeting reklamı || 50 kv  || 76 kv || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || 05.03.2026 Gəlir baxmağa. Sahəyə baxış keçirildi endirim istəyirlər+6 aylıq ödəniş istəyirlər 06.03.2026 istəmirlər
+   cols=14
+008| || 5 || - || Eyyub  || 050-508-11-61 || 05.03.2026 || Targeting reklamı || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Adboy 11.03.2026 adboy yanlış sorğu
+   cols=14
+009| || 6 || Travel lux || Məsumə || 050-265-38-42 || 05.03.2026 || Targeting reklamı || 60 kv  || 76 kv 110 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Uyğun olsa xəbər edeəcək.13.03.2026 müdiriyyət ilə danışıb xəbər edəcək 18.03.2026 cavab yox 03.04.2026 cavab yox 07.04.2026 cavab yox  14.04.2026 cavab yox  22.04.2026 cavab yox 29.04.2026  cavab yox 05.05.2026 cavab yox  12.05.2026 cavab yox 15.05.2026 uistəmirlər
+   cols=14
+010| || 7 || Anadolu events  || Əyyub || 050-211-77-69 || 05.03.2026 || Targeting reklamı || 70-80 kv || 76-110 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || WP  plan göndərildi 13.03.2026 cavab yox 18.03.2026  cavab yox 03.04.2026  cavab yox 07.04.2026 cavab yox 14.04.2026 cavab yox 22.04.2026 cavab yox 29.04.2026  cavab yox 05.05.2026 cavab yox  12.05.2026 cavab yox
+   cols=14
+011| || 8 ||  ||  || 050-755-57-17 || 06.03.2026 || Targeting reklamı ||  ||  ||  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || WP müraciət 13.03.2026 yanlış sorğu
+   cols=14
+012| || 9 || İpeyim  || Elçin Mirzəli  || 055-704-12-11 || 06.03.2026 || Targeting reklamı || 20-30 kv  || 76 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || WP müraciət 13.03.2026 sahə uyğun deyil
+   cols=14
+013| || 10 || Taksi  || Hacıyev Orxan  || 050-499-72-70 || 06.03.2026 || Targeting reklamı || 30 kv  || 76 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || İnsta müraciət..Uyğun deyil
+   cols=14
+014| || 11 || - || Asif Əzizov  || 077-219-29-23 || 06.03.2026 || Targeting reklamı || 20 kv  || 76 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || İnsta müraciət..Uyğun deyil
+   cols=14
+015| || 12 || IT Academy  || Nicat || 050-745-20-18 || 06.03.2026 || Targeting reklamı || 60 kv  || 76 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Uyğun olsa xəbər edəcək 13.03.2026 cavab yox 18.03.2026 yenilik yoxdur 03.04.2026  cavab yox Amay   ticarət mərkəzində yer götürüblər
+   cols=14
+016| || 13 || Sığortala sığorta agentliyi || Məqsəd Novruzov  || 055-800-84-55 || 06.03.2026 || Targeting reklamı || - || 76 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Uyğun olsa geri dönüş edəcək 13.03.2026 köhnə rezidentlərimiz qiymət uyğun olmadı
+   cols=14
+017| || 14 || - || - || 055-244-88-38 || 06.03.2026 || Targeting reklamı || - || 76 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || WP müraciət 13.03.2026 cavab yox 18.03.2026 yanlış müraciət
+   cols=14
+018| || 15 || Turizm  || Rüfət  || 050-718-77-77 || 07.03.2026 || Targeting reklamı || 30-50 kv  || 76 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || WP müraciət 13.03.2026 sahənin satışını istəyir ona görə uyğun olmadı
+   cols=14
+019| || 16 || - || - || (7) 925-261-39-33 || 07.03.2026 || Targeting reklamı || - || - || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || WP müraciət 18.03.2026 yanlış müraciət
+   cols=14
+020| || 17 || - || Aygün Xaspolatova || 055-643-75-56 || 07.03.2026 || Targeting reklamı || - || 76 kv || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || WP müraciət. qiymet bahadi
+   cols=14
+=== SHEET Aprel 2026 ===
+001|№ || Şirkət adı || Əlaqəli şəxs || Əlaqə Nöm || Müraciət Tarixi || Lid mənbəyi || Tələb olunan sahə || Seçim edilən sahə || Qiymət  || Lid statusu || Nəticə || Sorğu statusu || Qeydlər
+   cols=13
+002|1 || İnşaat  || Cahangir  || 050-207-44-47 || 01.04.2026 || Birbaşa görüşlər || 150-200 kv  || 182-212 kv  || 30 AZN+ƏDV  || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || VP planlar göndərildi endirim istənildi 3 aylıq ödəniş və 6 aylıq ödəniş edildiyi təqdirdə 08.04.2026 cavab yox  14.04.2026 cavab yox 23.04.2026 cavab yox 29.04.2026  cavab yox 05.05.2026 cavab yox 12.05.2026 adboy 15.05.2026cavab yox 19.05.2026 cavab yox  22.05.2026 cavab yox 25.05.2026 cavab yox 02.06.2026 cavab yox 
+   cols=13
+003|2 || Əczaçılıq  || Ramin || 055-214-88-65 || 02.04.2026 || Birbaşa müraciət || 80-100 kv  || 76-100 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || VP yazıldı görüş təyin ediləcək.  08.04.2026 gələcək bu gün  sahəyə baxış keçirildi cavab gözlənilir 14.04.2026 cavab yox  geri dönüş edildi istəmirlər qiymət bahadı
+   cols=13
+004|3 || SKO student  || Əsəd  || 070-297-40-31 || 03.04.2026 || Targeting reklamı || 150 kv  || 121-182 kv || 33 AZN+ƏDV || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Uyğun olsa xəbər edəcək.Büdcəsi  max 5000 AZN dir ƏDV ilə 14.04.2026   qiymət bahadı istəmirlər
+   cols=13
+005|4 ||  || - ||  +971-50-816-64-24 || 03.04.2026 || Targeting reklamı || 100 kv || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Yanlış sorğu
+   cols=13
+006|5 || Tax and Finance MMC  || - || 055-466-00-19 || 03.04.2026 || Targeting reklamı || - || 76-100 kv  || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || 14.04.2026 qiymət bahadı istəmirlər
+   cols=13
+007|6 || Sonder Trade MMC  || Orxan  || 055-444-44-82 || 03.04.2026 || Targeting reklamı || 120-140 kv  || 121-135 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Zenith plazada 16 AZN qiymət alıblar bizdə baha imiş
+   cols=13
+008|7 || İTSM MMC || Fazil Bağırov  || 050-263-00-75 || 03.04.2026 || Targeting reklamı || - || 76 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Qiymət bahadı 
+   cols=13
+009|8 || Fiziki şəxs  || - || 077-333-74-14 || 03.04.2026 || Targeting reklamı || - || 76 kv || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || 3-4 nəfərlik 1 otaq istəyirdilər
+   cols=13
+010|9 || - || Ləman Məhərrəmov  || 050-449-99-89 || 03.04.2026 || Targeting reklamı || 20-30 kv  || 76 kv  || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Sahə uyğun deyil
+   cols=13
+011|10 || Picodent || Rövşən Məmmədov || 050-379-28-40  || 03.04.2026 || Targeting reklamı || 150 kv  || 135 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Şəriki ilə danışıb xəbər edəcək 14.04.2026 köməkçisi acdı dedi geri dönüş ediləcək geri dönüş edildi istəmirlər
+   cols=13
+012|11 || - || Könül  || 055-813-30-03 || 03.04.2026 || Targeting reklamı || 50 kv  || 76 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || VP müraciət cavab gözlənilir 14.04.2026 yeni ofis tapıblat daha uyğun qiymətli
+   cols=13
+013|12 || - || Fərid Quluzadə  || 055-811-31-97 || 03.04.2026 || Targeting reklamı || - || 76 kv || 33 AZN+ƏDV || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Cavab yox 14.04.2026 gələn həftə gəlib baxacaqmış 23.04.2026  cavab yox  29.04.2026  cavab yox 05.05.2026 cavab yox 12.05.2026 cavab yox 19.05.2026 cavab yox  22.05.2026  cavab yox 25.05.2026 cavab yox  02.06.2026 cavab yox 
+   cols=13
+014|13 || Exceland kurs  || - || 050-455-67-68 || 03.04.2026 || Targeting reklamı || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Cavab yox 14.04.2026 öz yerlərində qalırlar 
+   cols=13
+015|14 ||  || Şaiq Əliyev  || 055-289-44-44 || 03.04.2026 || Targeting reklamı || 40-50 kv  || 76 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Qiymət və sahə uyğun deyil
+   cols=13
+016|15 ||  || - || 050-888-88-30 || 06.04.2026 || Targeting reklamı || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || WP müraciət. 10.04.2026Adboy  14.04.2026 cavab yox  23.04.2026 yanlış sorğu  geri donus edildi sahe uygun deyil
+   cols=13
+017|16 || Saf solutions trade  || - || 010-888-40-20 || 06.04.2026 || Targeting reklamı || 40-50 kv  || 76 kv  ||  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || WP müraciət 10.04.2026 cavab yox  14.04.2026 cavab yox 23.04.2026  yeni yer götürüb
+   cols=13
+018|17 ||  || - || 055-894-31-24 || 06.04.2026 || Targeting reklamı || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || WP müraciət 10.04.2026 adboy 14.04.2026 cavab yox
+   cols=13
+019|18 || Focus agentliyi || - || 050-388-17-11 || 06.04.2026 || Targeting reklamı || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || WP müraciət 10.04.2026 qiymət bahdı başqa yer götürüblər
+   cols=13
+020|19 ||  || - || 050-200-89-00 || 06.04.2026 || Targeting reklamı || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || WP müraciət 10.04.2026 istəmirlər yanlış sorğu
+   cols=13
+=== SHEET May 2026 ===
+001|№ || Şirkət adı || Əlaqəli şəxs || Əlaqə Nöm || Müraciət Tarixi || Lid mənbəyi || Tələb olunan sahə || Seçim edilən sahə || Qiymət  || Lid statusu || Nəticə || Sorğu statusu || Qeydlər
+   cols=13
+002|1 || HR  || Arzu || 050-558-53-58 || 01.05.2026 || Birbaşa müraciət || - || 76 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Prodata ilə görüşdədi geri dönüş edildi HR şirkəti üçün maraglanirdi uygun olosa xəbər edəcək 13.05.2026  500-600 manatlıq sahə axtarırlar 
+   cols=13
+003|2 ||  || Ayaz  || 050-586-93-34 || 02.05.2026 || Yönləndirmə || - || 76 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Əməkdaşlıq təmin olunub || Açıqdır || Məhəmməd b yönləndirmə 05.05.2026 əlaqə saxlanıldı müraciət forması göndərildi
+   cols=13
+004|3 || Consulting  || Nərmin  || 051-875-45-91 || 04.05.2026 || Birbaşa müraciət || - || 186-212 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Uyğun olsa xəbər edəcək 13.05.2026  hələki yenilik yoxdur 19.05.2026 rəhbərlik gələn həftə işə çıxacaqmış 01.06.2026 müdürünə deyib ondan xəbər gözlənilir  14.07.2026 cavab yox 
+   cols=13
+005|4 || - || Arzu Hacıyeva  || 077-733-00-22 || 05.05.2026 || Sosial Şəbəkə || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Cavab yox 13.05.2026  cavab yox  19.05.2026 yeni yer götürüb
+   cols=13
+006|5 || Qlobal energy solutions  || Aqşin || 077-355-15-27 || 07.05.2026 || Birbaşa müraciət || 3000 kv  || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Xəbər edəcək rəhbərliklə danışıb 13.05.2026 Xəbər edəcək 19.05.2026  hələki bir yenilik yoxdu xəbər gözlənilir 01.06.2026 cavab yox geri dönüş edildi hələki istəmirlər 
+   cols=13
+007|6 || Yapıkredi Bank || Emin Əsgərov  || 051-969-96-99 || 08.05.2026 || Birbaşa müraciət || 1800 kv  || 1886 kv  || - || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Xəbər edəcək rəhbərliklə danışıb Parvana x danışır
+   cols=13
+008|7 || Psixoloji  || Rəsul || 050-201-35-75 || 12.05.2026 || Sosial Şəbəkə || 25-30 kv  || 182 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Sahə uyğun deyil
+   cols=13
+009|8 || - || Əliheydər  || 051-255-23-30 || 12.05.2026 || Birbaşa müraciət || 500 kv  || 630 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Xəbər edəcək rəhbərliklə danışıb Sahəyə baxış keçirildi 19.05.2026 qiymət baha gəlib 
+   cols=13
+010|9 || Yeni şirkət  || Ülvi  || 055-402-04-22 || 13.05.2026 || Birbaşa müraciət || - || 128-182 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Xəbər edəcək rəhbərliklə danışıb 19.05.2026 cavab yox  01.06.2026  cavab yox  14.07.2026 cavab yox 
+   cols=13
+011|10 || - || Cəlal || 055-727-77-73 || 13.05.2026 || Targeting reklamı || 35-40 kv  || 60 kv  || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Cavab yox  19.05.2026 adboy geri dönüş edildi sahə böyükdür lakin yenə də xəbər edəcək 01.06.2026 sahə uyğun deyil
+   cols=13
+012|11 || - || Zeynal || 055-252-35-37 || 13.05.2026 || Targeting reklamı || 70-80 kv  || 128-182 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Xəbər edəcək rəhbərliklə danışıb  19.05.2026 gəlib baxacq 60-75 kv sahələrə 01.06.2026 sahə uyğun deyil ama yenə də gəlib baxacaq  14.07.2026 cavab yox geri dones edildi mezuniyyetdedi gelende xeber edecek
+   cols=13
+013|12 || - || - || 051-699-38-35 || 13.05.2026 || Targeting reklamı || - || - || - || Yeni sorğu/İşlənilir || - || Gözləntidə || Cavab yox 19.05.2026 cavab yox 01.06.2026 cavab yox yanlış sorğu
+   cols=13
+014|13 || Qaf travel Azerbaijan || - || 055-312-08-81 || 14.05.2026 || Targeting reklamı || 40 kv  || 128 kv  || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Sahə uyğun deyil
+   cols=13
+015|14 || N group legal  || Nəsimi Şirinov  || 055-200-10-38 || 14.05.2026 || Targeting reklamı || - || 128 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Mebelsiz istəmir 
+   cols=13
+016|15 || Siracoğlu  || Nicat Yusifzadə || 010-323-23-10 || 14.05.2026 || Targeting reklamı || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Qiymət uyğun deyil
+   cols=13
+017|16 || SMM Reklam Dizayn || Həsən Hüseynzadə || 055-510-23-05 || 14.05.2026 || Targeting reklamı || 120 kv  || 128 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Qiymət uyğun deyil max büdcələri 3000 azn-dir
+   cols=13
+018|17 || - || Mitat Həsənzasdə || 050-200-42-00 || 15.05.2026 || Targeting reklamı || - || 60 kv  || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Bir neçə saat sonra əlaqə saxla deyildi 19.05.2026 cavab yox  geri dönüş edildi sahəyə baxmağa gələcək 01.06.2026 cavab yox geri dönüş edildi hələ istəmirlər
+   cols=13
+019|18 || - || Ramin Axundov  || 055-471-17-10 || 15.05.2026 || Targeting reklamı || 20-40 kv  || 60 kv  || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Cavab yox 19.05.2026 sahə uyğun deyil
+   cols=13
+020|19 || Gözəllik salonu  || Aygün  || 050-770-99-69 || 15.05.2026 || Targeting reklamı || - || - || - || Yeni sorğu/İşlənilir || - || Bağlıdır || Bizim konsepsiamıza uyğun olmadığı üçün geri çevirdik
+   cols=13
+=== SHEET İyun 2026 ===
+001|№ || Şirkət adı || Əlaqəli şəxs || Əlaqə Nöm || Müraciət Tarixi || Lid mənbəyi || Tələb olunan sahə || Seçim edilən sahə || Qiymət  || Lid statusu || Nəticə || Sorğu statusu || Qeydlər
+   cols=13
+002|1 || GMBC || Erkin Naibov  || 055-639-39-50 || 01.06.202 || Birbaşa müraciət || - || 60 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Uyğun olarsa xəbər edəcək 04.06.2026 yeni ofis tapıblar
+   cols=13
+003|2 || - || Emin  || 050-255-54-00 || 01.06.2026 || Sosial Şəbəkə || - || 182-212 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || 02.06.2026 cavab yox 04.06.2026 vaxt edib gəlib baxacq sahəyə 10.06.2026  Bakıda deyil gəlsin əlaqə saxlayacaq 12.06.2026 redd olsun   üsdume qisqirdiiii dediii niyee menee her geün zeng edirsizzzz terbiyyesiz adamm
+   cols=13
+004|3 || - || İradə İsak || 070-847-01-70 || 03.06.2026 || Sosial Şəbəkə || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Cavab yox geri dönüş edildi sahə uyğun deyil 
+   cols=13
+005|4 || Estoniya şirkəti  || Fəxri  || 050-455-95-57 || 03.06.2026 || Birbaşa müraciət || 200 kv  || 182-212 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Çatdırsa bu gün gəlib sahəyə baxış keçirəcək 04.06.2026 vaxt etse bu gun gəlib baxacq 10.06.2026 Cavab yox  12.06.2026 qiymət uyğun deyil
+   cols=13
+006|5 || - || Turay  || 051-374-93-79 || 04.06.2026 || Sosial Şəbəkə || - || - || - || Yeni sorğu/İşlənilir || - || Bağlıdır || Cavab yox 10.06.2026 yanlış sorğu
+   cols=13
+007|6 || Sunlight  || - || 050-212-36-78 || 04.06.2026 || Birbaşa müraciət || 30 kv  || 60 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Sahə uyğun deyil
+   cols=13
+008|7 || BMİ  || Nahid  || 055-799-26-36 || 04.06.2026 || Birbaşa müraciət || 800-900 kv  || - || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Uyğun olarsa xəbər edəcək 10.06.2026  xəbər edəcək hələ bu gün başqa sahələrə baxacaq 12.06.2026 yeni yer tapıblar
+   cols=13
+009|8 || - || - || 050-203-23-06 || 05.06.2026 || Birbaşa müraciət || 80-120 kv  || 60 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Uyğun olarsa xəbər edəcək 10.06.2026 Jalə plazadan zəng ediblərmiş qiymət araşdırması ilə bağlı
+   cols=13
+010|9 || - || Farid  || 050-200-03-75 || 08.06.2026 || Sosial Şəbəkə || 150-200 kv  || 182-212 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Uyğun olarsa xəbər edəcək  10.06.2026 uyğun olsa gələcək birazdan baxmağa 12.06.2026 cavab yox  14.07.2026 cavab yox
+   cols=13
+011|10 || ADİS Azerbaijan  || Elçin  || 050-550-22-11 || 08.06.2026 || Birbaşa müraciət || 200 kv  || 212 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Uyğun olarsa xəbər edəcək 12.06.2026 qiymət uyğun deyil
+   cols=13
+012|11 || Global suplay sevices  || - || 050-203-14-29 || 08.06.2026 || Birbaşa müraciət || 75-90 kv  || 75 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Uyğun olarsa xəbər edəcək 12.06.2026 uyğun deyil
+   cols=13
+013|12 || Feliks  || Fərhad  || 051-411-24-02 051-436-60-30 || 08.06.2026 || Birbaşa müraciət || 40-50 kv  || 60 kv || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Uyğun olarsa xəbər edəcək. Sahəyə baxış keçirildi 75 və 60 kv videoları göndərildi cavab gözlənilir 09.06.2026  sahəyə təkrar baxış keçirildi  10.06.2026 gün ərzində xəbər edəcəklər 12.06.2026 hələ xəbər yoxdu  22.06.2026   təkrar gəlib sahəyə baxdılar 60 kv  25.06.2026 cavab yox  14.07.2026 128 kv təklif edildi uyğun olsa xəbər edəcəklər
+   cols=13
+014|13 || Vimax  || - || 055-513-95-63 || 08.06.2026 || Birbaşa müraciət || 250 kv  || 232 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Uyğun olarsa xəbər edəcək 12.06.2026 cavab yox  03.07.2026 zəng çatmadı 14.07.2026 cavab yox
+   cols=13
+015|14 || Psixoloq || İradə  || 050-357-34-30 || 08.06.2026 || Birbaşa müraciət || 20-30 kv  || 60 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Sahə uyğun deyil
+   cols=13
+016|15 || SKY construction  || Abdulla  || 050-647-72-42 || 09.06.2026 || Birbaşa müraciət || 100 kv  || 75-110 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Uyğun olarsa xəbər edəcək 12.06.2026 istəmirlər
+   cols=13
+017|16 || AVTO Traiding  || - || 055-419-07-02 || 09.06.2026 || Birbaşa müraciət || 60 kv  || 60 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Uyğun olarsa xəbər edəcək 12.06.2026 cavab yox geri dönüş edildi dedi işə gedim təkrar əlaqə saxlayacam dayanacaq məsələsinə görə uyğun olmadı
+   cols=13
+018|17 || Müdafiə nazirliyinin tərkibində idman federassiası.... || Hüseyn  Vüqar  || 050-255-45-15 050-209-03-33 || 10.06.2026 || Birbaşa müraciət || 200 kv  || 212 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Əməkdaşlıq təmin olunub || Açıqdır || Uyğun olarsa xəbər edəcək 12.06.2026 iclasdan sonra əlaqə saxlayacqmış. Müqavilə imzalandı
+   cols=13
+019|18 || Məzmun agency  || - || 050-977-21-54 || 10.06.2026 || Birbaşa müraciət || 80-120 kv  || 75-128 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Qiymət uyğun deyil
+   cols=13
+020|19 || Müdafiə nazirliyinin tərkibində idman federassiası.... || Rəşad  || 050-211-63-45  || 10.06.2026 || Birbaşa müraciət || 200 kv  || 182-212 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Əlavə rəhbərlik üçün də yer tələb edildi VİP ofis təklif edildi cavab gözlənilir 
+   cols=13
+=== SHEET İyul 2026 ===
+001|№ || Şirkət adı || Əlaqəli şəxs || Əlaqə Nöm || Müraciət Tarixi || Lid mənbəyi || Tələb olunan sahə || Seçim edilən sahə || Qiymət  || Lid statusu || Nəticə || Sorğu statusu || Qeydlər
+   cols=13
+002|1 || Medaz MMC  || Azər Cəfərov  || 055-798-40-50 || 46204 || Sosial Şəbəkə || 300 kv  || 400 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Cavab yox 03.07.2026 Uyğun olsa gəlib baxış keçirəcək 08.07.2026 hal-hazırda görüşdədir sonra danışaq dedi
+   cols=13
+003|2 || Online mğaza || - || 055-875-25-82 || 46204 || Sosial Şəbəkə || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || 250-300 AZN-lik ofis istəyir. Qiymət yüksək oldu. 
+   cols=13
+004|3 || Qəbələ konserv zavodu  || - || 050-290-88-38 || 01.07.2026 || Birbaşa müraciət || 300-350 kv  || 400 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Uyğun olsa gəlib baxacaqlar  03.07.2026 müdiriyyətdən xəbər gözləyir gəlib baxacqlar  08.07.2026 hələdə rəhbərlikdən xəbər gözləyir
+   cols=13
+005|4 || Dövlət qurumu || Rüfət  || 050-377-88-82 || 01.07.2026 || Birbaşa müraciət || 650-800 kv  || 400-553 kv  || 35 AZN+ƏDV 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Uyğun olsa gəlib baxacaqlar 03.07.2026 rəhbərlik bir mərtəbədə yerləşən 700-800 kv yer istəyib ona görə bizdə uyğun olmayıb sahə təklifləri
+   cols=13
+006|5 || - || - || 050-364-74-44 || 01.07.2026 || Birbaşa müraciət || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Cavab yox 08.07.2026 yeni yer tapıblar
+   cols=13
+007|6 || Niagara MMC  || İbrahim || 055-520-58-88 || 01.07.2026 || Birbaşa müraciət || 60 kv  || 128-182-400 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Parvana x zəng edilib  03.07.2026 bizdə kiçik sahə olmadıqı üçün başqa plazadan yer götürüblər
+   cols=13
+008|7 || Raphid Line  || Rafael  || 050-353-80-80 || 03.07.2026 || Yönləndirmə || 60 kv  || 128 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Parvana x zəng edilib 03.07.2026 məşğul geri  dönüş edildi sahə uyğun deyil waiting liste əlavə etdik 
+   cols=13
+009|8 || Premium sığorta agentlik || - || 051-333-66-55 || 06.07.2026 || Targeting reklamı || - || 128 kv  || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Sahə uyğun deyil fərdi işləmək üçün kiçik sahə tələb edilir
+   cols=13
+010|9 || Fiziki şəxs || - || 050-229-40-40 || 06.07.2026 || Targeting reklamı || 100-110 kv  || 128 kv  || 33 AZN+ƏDV || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Uyğun olsa xəbər edəcək
+   cols=13
+011|10 || Protection az || - || 010-232-98-28 || 06.07.2026 || Targeting reklamı || 100 kv  || 128-182 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Uyğun olsa xəbər edəcək
+   cols=13
+012|11 || Impack || - || 055-862-23-99 || 06.07.2026 || Targeting reklamı || 120 kv || 128 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Qiymət uyğun deyil
+   cols=13
+013|12 || Taksi şirkəti || - || 051-950-50-50 || 06.07.2026 || Targeting reklamı || 40-50 kv  || 128 kv  || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Sahə uyğun deyil.
+   cols=13
+014|13 || Fnancial sevices  || - || 051-250-72-29 || 07.07.2026 || Targeting reklamı || - || 128 kv || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Sahə uyğun deyil.
+   cols=13
+015|14 || - || - || 099-299-96-66 || 07.07.2026 || Targeting reklamı || - || 128 kv  || 35 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Tərbiyəsiz adam 
+   cols=13
+016|15 || Turizim az || Vüsalə  || 055-221-59-07 || 07.07.2026 || Targeting reklamı || 100 kv || 128-182 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Uyğun olsa xəbər edəcək. Sahəyə baxış keçirildi
+   cols=13
+017|16 || Caspira  || - || 050-202-82-12 || 07.07.2026 || Targeting reklamı || 80-100 kv  || 128 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Əməkdaşlıq təmin olunub || Gözləntidə || Uyğun olsa gəlib baxacaqlar
+   cols=13
+018|17 || Kurs  || Aysel || 050-235-98-18 || 07.07.2026 || Targeting reklamı || 150 kv  || 400 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Uyğun olsa xəbər edəcək. Sahəyə baxış keçirildi qiymət uyğun olmadı
+   cols=13
+019|18 || - || Nailə Kərimova || 055-738-71-61 || 08.07.2026 || Birbaşa müraciət || 1500-1800 kv  || 553-400 kv  || 35 AZN+ƏDV 33 AZN+ƏDV || Yeni sorğu/İşlənilir || Əməkdaşlıq təmin olunub || Gözləntidə || Uyğun olsa xəbər edəcək. 
+   cols=13
+020|19 || Inopro  || Ülviyyə  || 050-299-79-78 || 08.07.2026 || Birbaşa müraciət || 50 kv  || 128 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Əməkdaşlıq təmin olunub || Gözləntidə || Uyğun olsa xəbər edəcək. 
+   cols=13
+=== SHEET Avqust 2026 ===
+001|№ || Şirkət adı || Əlaqəli şəxs || Əlaqə Nöm || Müraciət Tarixi || Lid mənbəyi || Tələb olunan sahə || Seçim edilən sahə || Qiymət  || Lid statusu || Nəticə || Sorğu statusu || Qeydlər
+   cols=13
+002|1 || Foto studio || Nurlan || 050-840-88-02 || 46237 || Sosial Şəbəkə || 130-150m² || 128m² || 33 AZN+ƏDV || Sahəyə baxış keçirilib || Təklif qəbul olunmayıb || Bağlıdır || Foto studio olduğu üçün işıq mənbəyi patalok və pol uyğun gəlmədi.
+   cols=13
+003|2 || Maykoç az || İsmayıl || 050-840-88-02 || 46237 || Birbaşa müraciət || Təlim otağı || Meetıng Room ||  5saat=300azn || Danışıqlar mərhələsində || Müştəri geri dönüş etməyib || Gözləntidə || İlk başda 1 saat 70azn deildi, Ayda 3 dəfə 5 saat olmaqla 9ay istəyirdi, endirimlə 5saat 300azn deildi, hələ ki qiymətdə razılaşılmayıb.
+   cols=13
+004|3 || - || - || 050-984-55-71 || 03.08.2026 || Birbaşa müraciət || - || - || - || Yeni sorğu/İşlənilir || - || Bağlıdır || Vakansiya üçün müraciət edib. Yanlış sorğu
+   cols=13
+005|4 || Turqut Travel || İsa || 051-778-00-55 || 03.08.2026 || Birbaşa müraciət || 100 m² || 128 m² || 33 AZN+ƏDV || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Qiymət uyğun deyil
+   cols=13
+006|5 || Tam solshns || Aqil || 077-333-05-55 || 03.08.2026 || Sosial Şəbəkə || 30 m² || 128 m² || 33 AZN+ƏDV || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Kiçik sahə istəyirdi
+   cols=13
+007|6 || - || Xədicə || 070-581-92-10 || 03.08.2026 || Sosial Şəbəkə || - || - || - || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Zəngə cavab vermədi
+   cols=13
+008|7 || - || Asif || 055-294-25-93 || 03.08.2026 || Sosial Şəbəkə || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Başqa plazaya köçüb.
+   cols=13
+009|8 || Lalafo || Nigar || 050-333-18-13 || 05.08.26 || Birbaşa müraciət || 100 m² qədər || 128 m² || 33 AZN+ƏDV || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || 2500 Büdcələri var, 128 m² baha gəldi, 6 nəfər var və hazırda ofislərinin yarısı boş qalır ona görə balaca ofis istəyir. Büdccə uyğun olmadı.
+   cols=13
+010|9 || - || - || 010-333-12-22 || 05.08.26 || Birbaşa müraciət || 2000+ m² || 553-128-182-190 kv || 33 AZN+ƏDV || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Dəfələrlə soruşmağıma rəğmən şirkəti haqqında heç bir məlumatt vermədi. Sahə uyğun olmadı
+   cols=13
+011|10 || Avialluks Travel || Nihad || 051-300-10-40 || 05.08.26 || Sosial Şəbəkə || 40 m² || 128 m² || 33 AZN+ƏDV  || Danışıqlar mərhələsində || Müştəri geri dönüş etməyib || Gözləntidə || Rəhbərliklə danışıb geri dönəcəyinik bildiridi.
+   cols=13
+012|11 || SKYHAUL || İlkin Eyvazov || 050-667-95-95 || 07.08.26 || Birbaşa müraciət || - || 128 m² || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Hal-hazırda bir ofisləri var burda rəhbərlik özü tək oturmaq istəyir. Uyğun gəlib baxacaq. 25.08.2026 yeni yer götürüblərmiş
+   cols=13
+013|12 || - || - || 077-354-78-68 || 07.08.2026 || Birbaşa müraciət || - || - || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Restoranı maraqlanırdı.
+   cols=13
+014|13 || - || - || 050-516-56-53 || 07.08.2026 || Birbaşa müraciət || - || - || - || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Zəngə cavab vermir.
+   cols=13
+015|14 || Texno Qalery || Murad Adışirinli || 050-211-83-80 || 11.08.26 || Birbaşa müraciət || 100-150 m² || 128 m²-182 m² || 33 AZN+ƏDV || Sahəyə baxış keçirilib || Təklif qəbul olunmayıb || Bağlıdır || Bu gün gəlib baxmaq istəyir(11.08) ,(13.08) gəldi baxdı, 128 balaca gəldi 182 daha uyğun gəldi qərarlaşdırıb geri dönüş edəcək. Bu gün (19.08.26) zəng etdim ərazi bizə uyğun olmadı dedi.
+   cols=13
+016|15 || İnnovativ Texnology || Nərgiz Cəfərov || 070-204-02-80 || 11.08.26 || Birbaşa müraciət || 15-30 m² || 128 m² || 33 AZN+ƏDV || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Sahə uyğun deil.
+   cols=13
+017|16 || Dövlət şirkəti olacaq İt üzrə || Gülnara(Sadiq) || 055 485 22 34 || 13.08.26 || Sosial Şəbəkə || 180-250 m² || 128 m²-182 m² || 33 AZN+ƏDV  || Cavab gözlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Votsap üzərindən məlumatları istədi, hələki dəqiqləşdirib deyəcək. (14.08.26) Sadiq bəy gəldi baxdı, 182 bəyəndi, oranı open space və otaqlar şəklində istəyir, sxemi göndərdim, bölgünü hazırlayb göndərməlidir
+   cols=13
+018|17 || Restoran || Zaur ||  || 12.08.263 || Birbaşa müraciət || - || 553 m² || 33 AZN+ƏDV || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır
+   cols=12
+019|18 || Glosys MMC || Əsgər  || 055-210-12-80 || 13,.08.26 || Yönləndirmə || - || 553 m² || 33 AZN+ƏDV  || Sahəyə baxış keçirilib || Müştəri geri dönüş etməyib || Gözləntidə || Ofis olaraq şox bəyəndilər, düşünüb geri dönüş edəcək.
+   cols=13
+020|19 || AzİnTelecom MMC  || Elçikn Əyyubov || 055-214-04-45 || 14.08.26 || Sosial Şəbəkə || 180-250 m² || 182 m² || 33 AZN+ƏDV || Danışıqlar mərhələsində || Təklif qəbul olunmayıb || Gözləntidə || Bütün məlumatları votsap üzərindən istədi rə\hmbərliyə təqdim etmək üçün, rəhbərliklə dəqiqləşdirib geri dönüş edəcək, yeni layihə başladacaqlar.
+   cols=13
+=== SHEET Sentyabr 2026 ===
+001|№ || Şirkət adı || Əlaqəli şəxs || Əlaqə Nöm || Müraciət Tarixi || Lid mənbəyi || Tələb olunan sahə || Seçim edilən sahə || Qiymət  || Lid statusu || Nəticə || Sorğu statusu || Qeydlər
+   cols=13
+002|1 || - || - || 050-445-52-50 || 46266 || Birbaşa müraciət || - || - || - || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || VP müraciət
+   cols=13
+003|2 || Skalis MMC || Məmməd || 050-411-14-40 || 46266 || Birbaşa müraciət || 200-300 kv  || 190 kv  || 33 AZN+ƏDV || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Gəlib baxacaq xəbər edəcək.04.09.2026 xəbər edəcək 09.09.2026 cavab yox 
+   cols=13
+004|3 || İntex || Amin  || - || 01.09.2026 || Birbaşa müraciət || 120 kv  || 190 kv  || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Sahə uyğun deyil
+   cols=13
+005|4 || Travel || Murad Əlizadə || 077-405-95-06 || 04.09.2026 || Birbaşa müraciət || 100-120 kv || 190 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Sahə uyğun deyil
+   cols=13
+006|5 || Tədris Mərkəzi || Nərmin Məmmədova || 050-699-10-10 || 04.09.2026 || Birbaşa müraciət || 200 kv || 190 kv  || 33 AZN+ƏDV || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Uyğun olsa xəbər edəcək  09.09.2026 rəhbərlikləri yoxdur bakəda gələndə baxacaqlar ofisə
+   cols=13
+007|6 || Lalafo  || - || 050-333-18-13 || 04.092026 || Birbaşa müraciət || 100 kv  || 190 kv  || - || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Sahə uyğun deyil
+   cols=13
+008|7 || Dövlət təşkilatı || Cavidan  || 055-700-01-92 || 09.09.2026 || Birbaşa müraciət || 500 kv || 630 kv  || 35 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Sahəni dəqiqləşdirib xəbər edəcik bizdən cavab gözləyir. Biz tərəfədən otqaz edildi
+   cols=13
+009|8 || Müdafiə nazirliyi  || Namiq  || - || 09.09.2026 || Birbaşa müraciət || 500 kv || 630 kv  || 35 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Biz tərəfədən otqaz edildi. Əvvəlki danışdıqımız şirkət
+   cols=13
+010|9 || Həkimlər || Lalə || 055-855-52-27 || 09.09.2026 || Birbaşa müraciət || - || - || 400 AZN+ƏDV || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Meetingroom icarə
+   cols=13
+011|10 || Coca-Cola || Rüfət  || 050-632-72-92 || 11.09.2026 || Birbaşa müraciət || 1000 kv  || - || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Biz tərəfədən otqaz edildi. Əvvəlki danışdıqımız şirkət
+   cols=13
+012|11 || Uptrade  || Kamran  || 055-440-03-39 || 14.09.2026 || Birbaşa müraciət || - || 190 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Sahə uyğun deyil
+   cols=13
+013|12 || Estetik mərkəzi || Uğur  || 099-671-61-61 || 16.09.2026 || Birbaşa müraciət || - || 190 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Biz tərəfdən qəbul edilmədi
+   cols=13
+014|13 || Tikinti (xarici) || Zərifə  || 055-856-32-23 || 22.09.2026 || Birbaşa müraciət || 100-200 kv  || 190 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || VP yazacaq mail göndəriləcək
+   cols=13
+015|14 || Riso technology  ||  || 070-900-97-00 || 23.09.2026 || Birbaşa müraciət || 120-150 kv  || 190 kv  || 33 AZN+ƏDV  || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || VC və mətbəx istəyir daxildə. Əgər uyğun olsa gəlib baxacaq
+   cols=13
+016|15
+   cols=1
+017|16
+   cols=1
+018|17
+   cols=1
+019|18
+   cols=1
+020|19
+   cols=1
+=== SHEET Oktyabr 2026 ===
+001|№ || Şirkət adı || Əlaqəli şəxs || Əlaqə Nöm || Müraciət Tarixi || Lid mənbəyi || Tələb olunan sahə || Təklif edilən sahə || Qiymət  || Lid statusu || Nəticə || Sorğu statusu || Qeydlər
+   cols=13
+002|1 || Sharaf Media || Leyla || 070-491-07-07 || 46300 || Birbaşa müraciət || 150-200m² || 175-182m² || 33azn+18% || Danışıqlar mərhələsində || Müştəri geri dönüş etməyib || Gözləntidə || Rəhbərliklə danışıb gəlib baxmaq üçün əlaqə saxlayacaq.
+   cols=13
+003|2 || Brost Cast Media || Zeynal || 055-252-35-37 || 46300 || Birbaşa müraciət || 60-70m² || 175-182m² || 33azn+18% || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || İstədiyi m² uyğun olmadı
+   cols=13
+004|3 || Parla Pharma || Həmayl || 010-236-77-86 || 05.10.2026 || Birbaşa müraciət || Meetng Room ||  || 1 saat  70azn || Təhvil verilib || Əməkdaşlıq təmin olunub || Bağlıdır || 05.10 dediki 07.10 gəlib baxacaqlar 17.10 təlimləri olacaq 3 saat  həkimlərlə bağlı. Coffee break üçün Food point Zaur bəyə yönləndirilib.  07.10 gəlib baxdılar şəkil və videolar da göndərdim, çox bəyəndilər. 09.10 müraciət forması göndəriblər razılaşma üçün.
+   cols=13
+005|4 || Hava yolları || Aygün Rüstəmova || 051-812-58-57 || 06.10.26 || SMM || 1200m²+ || 1115m² 13-cü mərtəbə || 33azn+18% || Danışıqlar mərhələsində || Müştəri geri dönüş etməyib || Açıqdır || Təmirli və mebel daxil istəyirlər deyə hələ ki araşdırırlar.
+   cols=13
+006|5 || Global Tepelinc || Əziz  || 055-280-20-80 || 07.10.26 || Birbaşa müraciət || 20-40m² || 166-182m² || 33azn+18% || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || m² uyğun olmadı
+   cols=13
+007|6 || Consalting Şirkəti || Aynur || 055-280-20-88 || 07.10.26 || Birbaşa müraciət || 150m² || 166-182m² || 33azn+18% || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Gözləntidə || Şirkətlə danışıb məsləhətləşib geri dönüş edəcək
+   cols=13
+008|7 || LBT || Elmar Orucov || 055-222-46-31 || 07.10.26 || Birbaşa müraciət || 100m² || 166-182m² || 33azn+18% || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || m² uyğun olmadı, balaca m² olsa istəyər
+   cols=13
+009|8 || Egien Capian || Gövsiyyə || 055-225-05-67 || 08.10.26 || Birbaşa müraciət || 250-280m² || 166-182m² || 33azn+18% || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Hal-hazırda 18 nəfərlə 200m²-da otururlar, amma bölgü olaraq uyğun deil +10nəfərlə daha böyük m²-ə köçmək istəyirlər. Bölgü olaraq uyğunlaşdırıb 182m²- baxmalarını təklif etdim 28 nəfərə uyğun bölə bilərik deyə, danışıb geri dönəcəyini bildirdi.
+   cols=13
+010|9 || Esentian || Nurəddin || 050-839-55-99 || 12.10.26 || Birbaşa müraciət || 100m² || 166-182m² || 33azn+18% || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || Birbaşa gəldi ofislərə baxdı çox bəyəndi lakin m² böyük gəldi, kiçik m² olarsa xəbər etməyimizi istədi 
+   cols=13
+011|10 || Baft MMC || Mahmud || 055-969-21-07 || 14.10.26 || Birbaşa görüşlər || 90m² || 166-182m² || 33azn+18% || Yeni sorğu/İşlənilir || Müştəri geri dönüş etməyib || Gözləntidə || m² və qiymət barədə düşünüb geri dönüşüb edəcək.
+   cols=13
+012|11 || Tepelink ||  || 055-918-47-17 || 14.10.26 || Birbaşa müraciət || 50-80m² || 166-182m² || 33azn+18% || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || m² uyğun gəlmədi
+   cols=13
+013|12 ||  || Günel İskəndərli || 055-960-66-86 || 15.10.26 || Birbaşa müraciət || 400m² || 166-182m² || 33azn+18% || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Hər iki m² birlikdə təklif etdim, amma uyğun olmadığını bildirdi
+   cols=13
+014|13 || Elevera || Fuad || 050-201-80-08 || 16.10.26 || Birbaşa müraciət || 70m² || 166-182m² || 33azn+18% || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || m² uyğun deil
+   cols=13
+015|14 || Setstors || Səbinə ||  || 16.10.26 || Birbaşa müraciət || 70m² || 166-182m² || 33azn+18% || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || m² uyğun olmadı, amma qiymət uyğun olsaydı düşünülə bilərdi
+   cols=13
+016|15 || Aid consalting || Şəmisdan || 051-240-59-22 || 19.10.26 || Birbaşa müraciət || 250m² || 166-182m² || 33azn+18% || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || 182m² baxıla bilərdi qiymətin Şirkət büdcəssinə uyğun olmadığını bildirir
+   cols=13
+017|16 ||  || Vəliyev Tahir || 050-335-34-47 || 20.10.26 || Birbaşa müraciət || 55m² || 166-182m² || 33azn+18% || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Daha kiçik m² və biraz daha münasib qiymətli axtarılır
+   cols=13
+018|17 || Qalosop MMC || İlahə || 055-522-11-93 || 20.10.26 || Birbaşa müraciət || 350m² || 166-182m² || 33azn+18% || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Hər iki m² birlikdə təklif etdim, amma fərqli mərtəbə istəmir 
+   cols=13
+019|18 ||  || Elmin || 070-900-97-00 || 23.10.26 || Birbaşa müraciət || 150m² || 166-182m² || 33azn+18% || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Gözləntidə || Daxildə mətbəx istəyirdi 182m² təklif etdim, qiymət və m² barədə düşünüb geri dönüş edəcəklərini dedi
+   cols=13
+020|19 || Jula Aesthetic || Jalə || 050-240-17-07 || 26.10.26 || Targeting reklamı || 60m² || 166-182m² || 33azn+18% || Yeni sorğu/İşlənilir || Təklif qəbul olunmayıb || Bağlıdır || Balaca m² olarsa istəyər
+   cols=13
+=== SHEET Noyabr 2026 ===
+001|№ || Şirkət adı || Əlaqəli şəxs || Əlaqə Nöm || Müraciət Tarixi || Lid mənbəyi || Tələb olunan sahə || Təklif edilən sahə || Qiymət  || Lid statusu || Nəticə || Sorğu statusu || Qeydlər
+   cols=13
+002|1
+   cols=1
+003|2
+   cols=1
+004|3
+   cols=1
+005|4
+   cols=1
+006|5
+   cols=1
+007|6
+   cols=1
+008|7
+   cols=1
+009|8
+   cols=1
+010|9
+   cols=1
+011|10
+   cols=1
+012|11
+   cols=1
+013|12
+   cols=1
+014|13
+   cols=1
+015|14
+   cols=1
+016|15
+   cols=1
+017|16
+   cols=1
+018|17
+   cols=1
+019|18
+   cols=1
+020|19
+   cols=1

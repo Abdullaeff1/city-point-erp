@@ -227,16 +227,13 @@ class WorkflowCAcceptanceTests(TestCase):
             {"action": "submit"},
         )
         self.client.force_login(self.accountant)
-        detail = self.client.get(reverse("erp:crm_lease_application_detail", kwargs={"pk": app.pk}))
+        old_erp = reverse("erp:crm_lease_application_detail", kwargs={"pk": app.pk})
+        self.assertRedirects(self.client.get(old_erp), reverse("finance:lease_application_detail", kwargs={"pk": app.pk}), fetch_redirect_response=False)
+        fin_url = reverse("finance:lease_application_detail", kwargs={"pk": app.pk})
+        detail = self.client.get(fin_url)
         self.assertEqual(detail.status_code, 200)
-        self.client.post(
-            reverse("erp:crm_lease_application_detail", kwargs={"pk": app.pk}),
-            {"action": "accept"},
-        )
-        self.client.post(
-            reverse("erp:crm_lease_application_detail", kwargs={"pk": app.pk}),
-            {"action": "lease_draft"},
-        )
+        self.client.post(fin_url, {"action": "accept"})
+        self.client.post(fin_url, {"action": "lease_draft"})
         app.refresh_from_db()
         self.assertEqual(app.status, LeaseApplicationStatus.LEASE_DRAFT_CREATED)
         self.assertIsNotNone(app.lease_id)

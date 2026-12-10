@@ -27,6 +27,7 @@ from apps.residents.company_sync import (
     unarchive_resident_company,
 )
 from apps.residents.lease_dates import lease_date_summary, lease_display_rows, parking_for_company
+from apps.residents.membership import current_resident_companies
 from apps.residents.models import ResidentCompany
 from apps.residents.permissions import (
     user_can_manage_resident_profile,
@@ -131,7 +132,7 @@ class ResidentDirectoryListView(PermissionRequiredMixin, StaffRequiredMixin, Tem
 
         ctx = super().get_context_data(**kwargs)
         q = (self.request.GET.get("q") or "").strip()
-        base = ResidentCompany.objects.filter(is_internal=False, is_archived=False)
+        base = current_resident_companies()
         qs = base.prefetch_related("spaces__floor").order_by("name")
         if q:
             name_qs = filter_text_search(

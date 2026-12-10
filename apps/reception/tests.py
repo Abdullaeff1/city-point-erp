@@ -696,10 +696,12 @@ class ReceptionExcelExportTests(TestCase):
         self.assertTrue(str(ws["A4"].value).startswith("Export Co"))
         self.assertEqual(ws["A5"].value, "№")
         self.assertEqual(ws["B5"].value, "Qonaq")
-        self.assertEqual(ws["F5"].value, "Gəliş səbəbi")
+        self.assertEqual(ws["D5"].value, "Avtomobil №")
+        self.assertEqual(ws["G5"].value, "Gəliş səbəbi")
         self.assertEqual(ws["A6"].value, 1)
         self.assertEqual(ws["B6"].value, "Kuryer Test")
-        self.assertEqual(ws["F6"].value, "Kuryer")
+        self.assertEqual(ws["D6"].value, "—")
+        self.assertEqual(ws["G6"].value, "Kuryer")
 
     def test_export_xlsx_companies_alpha_one_sheet(self):
         from io import BytesIO
@@ -867,8 +869,17 @@ class GuestListImportTests(TestCase):
         self.assertIn("Nope Ltd", body)
         self.assertIn("Jurnala yaz", body)
 
+        from apps.reception.guest_list_import import PREVIEW_SESSION_KEY
+
+        pending_preview = self.client.session[PREVIEW_SESSION_KEY]
         saved = self.client.post(reverse("erp:reception_guest_list_confirm"), {"action": "save"})
         self.assertEqual(saved.status_code, 302)
+        # Replay the very same preview, as with two overlapping confirmation requests.
+        session = self.client.session
+        session[PREVIEW_SESSION_KEY] = pending_preview
+        session.save()
+        replay = self.client.post(reverse("erp:reception_guest_list_confirm"), {"action": "save"})
+        self.assertEqual(replay.url, saved.url)
         journal = self.client.get(saved.url)
         self.assertIn("Hamısını giriş et", journal.content.decode())
         self.assertNotIn("Vəsiqə saxlanıldı (kart verildi)", journal.content.decode().split("Hamısını giriş et", 1)[-1])

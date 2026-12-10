@@ -372,6 +372,7 @@ def record_incoming_payment_verified(
 @transaction.atomic
 def void_invoice(invoice: Invoice, *, actor=None) -> Invoice:
     """DRAFT/ISSUED → VOID; unlink uninvoiced charges; reverse unposted/posted JE."""
+    invoice.refresh_from_db(from_queryset=Invoice.objects.select_for_update())
     if invoice.status == InvoiceStatus.VOID:
         return invoice
     if invoice.status == InvoiceStatus.PAID or invoice.payments.exists():
@@ -386,9 +387,10 @@ def void_invoice(invoice: Invoice, *, actor=None) -> Invoice:
         AccountingService.reverse_journal(je, actor=actor, memo=f"Void {invoice.code}")
 
     Charge.objects.filter(invoice=invoice).update(invoice=None)
+    invoice.voided_from_status = invoice.status
     invoice.status = InvoiceStatus.VOID
     invoice.voided_at = timezone.now()
-    invoice.save(update_fields=["status", "voided_at"])
+    invoice.save(update_fields=["voided_from_status", "status", "voided_at"])
     return invoice
 
 

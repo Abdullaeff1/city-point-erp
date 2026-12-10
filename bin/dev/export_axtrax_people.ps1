@@ -110,11 +110,16 @@ ORDER BY d.IdDepartment, e.iEmployeeNum
     }
     $r.Close()
 
+    $cmd.CommandText = "SELECT COUNT(*) FROM tblEmployees e INNER JOIN tblDepartment d ON d.IdDepartment = e.IdDepartment WHERE e.iEmployeeNum IS NOT NULL"
+    $expectedEmployees = [int]$cmd.ExecuteScalar()
+    $distinctEmployees = @($rows | ForEach-Object { $_.employee_id } | Sort-Object -Unique).Count
     $payload = [ordered]@{
         source = "AxTraxNG"
         database = $Database
         exported_at = (Get-Date).ToString("o")
         row_count = $rows.Count
+        expected_employee_count = $expectedEmployees
+        complete = ($distinctEmployees -eq $expectedEmployees -and $rows.Count -eq $expectedEmployees)
         access_groups = $groups
         rows = $rows
     }

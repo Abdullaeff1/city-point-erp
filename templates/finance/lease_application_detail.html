@@ -1,0 +1,8 @@
+{% extends "finance/base.html" %}
+{% load i18n %}
+{% block page_title %}{% translate "Müraciət" %} #{{ application.pk }}{% endblock %}
+{% block heading %}{% translate "Müraciət" %} #{{ application.pk }}{% endblock %}
+{% block back_trail %} · <a href="{{ list_url }}">{% translate "Müqavilə müraciətləri" %}</a> · #{{ application.pk }}{% endblock %}
+{% block content %}
+{% include "partials/lease_application_detail_body.html" %}
+{% endblock %}

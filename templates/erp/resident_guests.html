@@ -66,7 +66,9 @@
         <td class="cp-code">{% if can_sensitive %}{{ v.guest.fin_code|default:"—" }}{% else %}{{ v.guest.fin_code|mask_fin_filter }}{% endif %}</td>
         <td>{{ v.host.full_name|default:"—" }}</td>
         <td>{{ v.check_in_at|date:"H:i"|default:"—" }}</td>
-        <td>{{ v.check_out_at|date:"H:i"|default:"—" }}</td>
+        <td>
+          {% include "partials/guest_checkout_times.html" with v=v time_format="H:i" %}
+        </td>
         <td>{{ v.id_document_label }}</td>
         <td>{% include "partials/status_badge.html" with value=v.status label=v.get_status_display %}</td>
       </tr>

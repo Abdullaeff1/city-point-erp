@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Satınalma · City Point</title>
+<style>
+:root{
+  --wh-hero-from:#203344;--wh-hero-to:#264c50;--wh-hero-muted:#a8cebf;
+  --wh-card-border:#dbe1e2;--wh-ink:#1c2938;--wh-muted:#526571;
+  --wh-table-head:#61717d;--wh-row-sel:#eef5f2;--wh-name:#234e50;
+  --wh-pill-bg:#e5f2eb;--wh-pill-fg:#305d48;--wh-warn-bg:#fbecd5;--wh-warn-fg:#865509;
+  --wh-detail-accent:#749d8d;--wh-big:#234b43;--wh-focus:#328aa2;
+  --wh-dot-a:#558775;--wh-dot-b:#cf9648;--wh-dot-c:#7895b4;--wh-dot-d:#8a6d5b;
+  --wh-radius:14px;--bg:#f4f6f7;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--wh-ink);font:15px "Segoe UI",Arial,sans-serif}
+button,input,select{font:inherit}
+button,select{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--wh-focus);outline-offset:2px}
+aside{position:fixed;inset:0 auto 0 0;width:195px;background:#1c2437;color:#fff;padding:36px 19px}
+aside strong{letter-spacing:4px;font-size:14px}
+aside small{color:#a9b8c8;display:block;margin:7px 0 40px}
+aside p{font-size:11px;letter-spacing:2px;color:#b1c8c8;margin:0 0 10px}
+aside nav{padding:13px 16px;background:#364258;border-radius:9px;border-left:3px solid #9ed4c2}
+aside footer{position:absolute;bottom:30px;color:#ccdadb;font-size:13px}
+main{margin-left:195px;padding:0 3vw 40px}
+header.top,.row,.bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header.top{height:69px;border-bottom:1px solid #d9e1e4;color:#566772;font-size:13px}
+.avatar{border-radius:30px;background:#e2edeb;padding:8px 13px;color:#355f55}
+.hero{margin:22px 0;background:linear-gradient(110deg,var(--wh-hero-from),var(--wh-hero-to));color:#fff;border-radius:18px;padding:26px 32px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.hero:after{content:"";position:absolute;right:9%;top:-125px;width:320px;height:320px;border:1px solid #ffffff24;box-shadow:0 0 0 30px #ffffff08,0 0 0 65px #ffffff07;transform:rotate(35deg);border-radius:38px;pointer-events:none}
+.hero>*{position:relative;z-index:1}
+.hero small{color:var(--wh-hero-muted);display:block}
+h1{font-size:36px;margin:4px 0;letter-spacing:-1.2px}
+.hero .btn{border:1px solid #ffffff44;color:#fff;background:#ffffff14;border-radius:9px;padding:10px 14px;font-weight:650;text-decoration:none;display:inline-block}
+.hero .btn:hover{background:#ffffff24}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{border:1px solid var(--wh-card-border);border-radius:var(--wh-radius);background:#fff;padding:17px 20px;text-align:left;color:inherit;width:100%;font:inherit}
+.card .lbl{font-size:13px;color:var(--wh-muted)}
+.card b{display:block;font-size:30px;margin-top:8px;color:var(--wh-ink)}
+.card .unit{font-size:12px;color:var(--wh-muted);margin-top:4px}
+.card[aria-pressed=true]{box-shadow:inset 0 3px #46796c;border-color:#a4bdb4;background:#f7fbf9}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:middle}
+.note{margin:10px 0 0;font-size:13px;color:var(--wh-muted)}
+.note a{color:var(--wh-name);font-weight:700}
+.layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,0.9fr);gap:16px;margin-top:20px;align-items:start}
+.list-wrap,.detail-wrap{min-width:0}
+.detail-wrap{display:block}
+article{border:1px solid var(--wh-card-border);border-radius:var(--wh-radius);background:#fff;padding:20px;min-width:0}
+h2{font-size:20px;margin:0}
+h3{font-size:22px;margin:8px 0}
+.muted,small{color:var(--wh-muted)}
+.bar{flex-wrap:wrap;margin-bottom:14px;gap:10px}
+input[type=search]{width:min(300px,100%);padding:10px 12px;border:1px solid #d4dddf;border-radius:9px;background:#fff}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:12px 7px;border-bottom:1px solid #e5eaea;vertical-align:top}
+th{font-size:12px;color:var(--wh-table-head)}
+td small{display:block;font-size:11px;margin-top:4px}
+.name{background:none;border:0;color:var(--wh-name);font-weight:650;text-align:left;padding:0;cursor:pointer}
+.sel{background:var(--wh-row-sel)}
+.pill{display:inline-block;font-size:12px;padding:4px 8px;border-radius:6px;background:var(--wh-pill-bg);color:var(--wh-pill-fg);font-weight:650}
+.pill.warn{background:var(--wh-warn-bg);color:var(--wh-warn-fg)}
+.big{font-size:30px;font-weight:700;color:var(--wh-big);line-height:1.1}
+.detail{border-top:4px solid var(--wh-detail-accent)}
+.detail section{border-top:1px solid #dfe7e5;padding:13px 0}
+.detail section p{margin:5px 0}
+.detail h4{margin:14px 0 8px;font-size:14px}
+.meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;font-size:13px}
+.meta-grid span{color:var(--wh-muted);display:block;font-size:11px}
+.sup-row{display:flex;justify-content:space-between;gap:10px;margin:8px 0;padding:8px;border-radius:8px;border:1px solid transparent}
+.sup-row.match{background:#f3faf7;border-color:#b7d4c8}
+.sup-row.needs{background:#fff8ef;border-color:#f0d3a0}
+.line-row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #eef2f2;font-size:13px}
+.line-row:last-child{border-bottom:0}
+.empty{padding:28px 16px;color:var(--wh-muted);border:1px dashed var(--wh-card-border);border-radius:var(--wh-radius);text-align:center;background:#fafbfc}
+.btn{appearance:none;border:0;border-radius:9px;padding:10px 14px;background:#234b43;color:#fff;font-weight:650;cursor:pointer;text-decoration:none;display:inline-block}
+.btn-ghost{appearance:none;border:1px solid #d4dddf;border-radius:9px;padding:9px 12px;background:#fff;color:var(--wh-name);font-weight:650;cursor:pointer;text-decoration:none;display:inline-block}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.prog{height:8px;background:#e8eeef;border-radius:99px;overflow:hidden;margin-top:6px;max-width:180px}
+.prog>i{display:block;height:100%;background:#46796c}
+.prog.partial>i{background:#cf9648}
+.split{font-size:12px;color:var(--wh-muted);margin-top:4px}
+.back{display:none;margin:0 0 10px}
+.modal{position:fixed;inset:0;background:#0f1c2488;display:none;align-items:center;justify-content:center;padding:16px;z-index:40}
+.modal.open{display:flex}
+.modal .sheet{background:#fff;border-radius:var(--wh-radius);max-width:440px;width:100%;padding:20px;border:1px solid var(--wh-card-border)}
+.modal .sheet h3{margin-top:0}
+.device{position:fixed;right:14px;bottom:14px;display:flex;gap:6px;z-index:30}
+.device button{border:1px solid #d4dddf;background:#fff;border-radius:9px;padding:8px 10px;font-weight:650}
+body.mobile aside{display:none}
+body.mobile main{margin:0;padding:0 12px 24px}
+body.mobile .hero{padding:18px;flex-direction:column;align-items:flex-start}
+body.mobile .cards{gap:8px}
+body.mobile .card{padding:12px;font-size:12px}
+body.mobile .dot{display:none}
+body.mobile .card b{font-size:22px}
+body.mobile .layout{grid-template-columns:1fr}
+body.mobile .detail-wrap{display:none}
+body.mobile .detail-wrap.open{display:block}
+body.mobile .list-wrap.hide-mobile{display:none}
+body.mobile .back{display:inline-block}
+body.mobile header.top{height:53px}
+body.mobile .meta-grid{grid-template-columns:1fr}
+@media(max-width:1100px){
+  aside{width:148px}main{margin-left:148px}
+}
+@media(max-width:900px){
+  aside{display:none}main{margin:0;padding:0 12px 24px}
+  .layout{grid-template-columns:1fr}
+  .detail-wrap{display:none}
+  .detail-wrap.open{display:block}
+  .list-wrap.hide-mobile{display:none}
+  .back{display:inline-block}
+  .hero{padding:18px;flex-direction:column;align-items:flex-start}
+  .cards{gap:8px}
+  .card{padding:12px;font-size:12px}
+  .card b{font-size:22px}
+  .meta-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<aside>
+  <strong>CITY POINT</strong>
+  <small>Biznes mərkəzi</small>
+  <p>TƏCHİZAT</p>
+  <nav>▦　Satınalma</nav>
+  <footer>City Point ERP</footer>
+</aside>
+
+<main>
+  <header class="top">
+    <span>Təchizat şöbəsi　/　<b>Satınalma</b></span>
+    <span class="avatar">Təchizat rəhbəri</span>
+  </header>
+
+  <div class="hero">
+    <div>
+      <small>Hansı alış diqqət tələb edir və növbəti addım nədir?</small>
+      <h1>Satınalma</h1>
+    </div>
+    <a class="btn" href="#new" id="btn-new">Yeni satınalma tələbi</a>
+  </div>
+
+  <div class="cards" id="cards" role="tablist" aria-label="Satınalma növbələri"></div>
+  <p class="note" id="count-note"></p>
+
+  <div class="layout">
+    <div class="list-wrap" id="list-wrap">
+      <article>
+        <div class="bar">
+          <h2 id="list-title">Bütün alışlar</h2>
+          <input id="q" type="search" aria-label="Alışda axtar" placeholder="Başlıq, PR, təchizatçı, RFQ və ya PO">
+        </div>
+        <div class="scroll" id="list"></div>
+      </article>
+    </div>
+    <div class="detail-wrap" id="detail-wrap">
+      <button type="button" class="btn-ghost back" id="back-list">← Siyahıya qayıt</button>
+      <article class="detail" id="detail" aria-live="polite"></article>
+    </div>
+  </div>
+</main>
+
+<div class="device" aria-label="Ekran eni">
+  <button type="button" id="dev-desk">Masaüstü</button>
+  <button type="button" id="dev-mob">Mobil</button>
+</div>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="sheet">
+    <h3 id="modal-title">Qəbulu qeyd et</h3>
+    <div id="modal-body"></div>
+    <div class="actions">
+      <button type="button" class="btn" id="modal-ok">Bağla</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const purchases = [
+  {
+    id: "PR-1044",
+    title: "Tualet kağızı — aylıq ehtiyat",
+    department: "Təmizlik",
+    owner: "Təchizat",
+    date: "28.11.2026",
+    product: "Tualet kağızı",
+    unit: "qutu",
+    qty: 50,
+    received: 42,
+    stage: "receive",
+    stageLabel: "Qismən qəbul edilib",
+    nextActor: "Təchizat",
+    action: "Qəbulu qeyd et",
+    actionKind: "receive",
+    rfq: "RFQ-1008",
+    linesDone: null,
+    lines: [
+      {name: "Tualet kağızı", ordered: 50, received: 42, unit: "qutu", remaining: 8}
+    ],
+    suppliers: [
+      {name: "Təchizatçı A", po: "PO-1044-A", ordered: 30, received: 30, status: "Tam qəbul edilib"},
+      {name: "Təchizatçı B", po: "PO-1044-B", ordered: 20, received: 12, status: "Qismən qəbul edilib", remaining: 8}
+    ],
+    terms: null
+  },
+  {
+    id: "PR-1048",
+    title: "Yuyucu vasitə — təmizlik",
+    department: "Təmizlik",
+    owner: "Təchizat",
+    date: "29.11.2026",
+    product: "Yuyucu vasitə",
+    unit: "litr",
+    qty: 40,
+    received: 0,
+    stage: "quotes",
+    stageLabel: "Qiymət toplanır",
+    nextActor: "Təchizat",
+    action: "Təklifləri daxil et",
+    actionKind: "quotes",
+    rfq: "RFQ-1011",
+    linesDone: null,
+    lines: [
+      {name: "Yuyucu vasitə", ordered: 40, received: 0, unit: "litr", remaining: 40}
+    ],
+    suppliers: [
+      {name: "Təchizatçı C", po: "", ordered: 0, received: 0, status: "Təklif gözlənilir"},
+      {name: "Təchizatçı D", po: "", ordered: 0, received: 0, status: "Təklif gözlənilir"}
+    ],
+    terms: null
+  },
+  {
+    id: "PR-1050",
+    title: "Qoruyucu əlcək — təmir briqadası",
+    department: "Təmir-tikinti",
+    owner: "Rəhbərlik",
+    date: "30.11.2026",
+    product: "Qoruyucu əlcək",
+    unit: "cüt",
+    qty: 100,
+    received: 0,
+    stage: "mgmt",
+    stageLabel: "Rəhbər təsdiqi gözlənilir",
+    nextActor: "Rəhbərlik",
+    action: "Rəhbər təsdiqi gözlənilir",
+    actionKind: "wait",
+    rfq: "RFQ-1014",
+    linesDone: null,
+    lines: [
+      {name: "Qoruyucu əlcək", ordered: 100, received: 0, unit: "cüt", remaining: 100}
+    ],
+    suppliers: [
+      {name: "Təchizatçı E", po: "", ordered: 100, received: 0, status: "Alış məbləği rəhbər təsdiqini gözləyir", unitPrice: "1.80 AZN", tax: "0.00 AZN", total: "180.00 AZN"}
+    ],
+    terms: {supplier: "Təchizatçı E", qty: "100 cüt", price: "1.80 AZN", tax: "0.00 AZN", total: "180.00 AZN"}
+  },
+  {
+    id: "PR-1051",
+    title: "Boya fırçası — təmir-tikinti",
+    department: "Təmir-tikinti",
+    owner: "Təchizat",
+    date: "01.12.2026",
+    product: "Boya fırçası",
+    unit: "ədəd",
+    qty: 25,
+    received: 0,
+    stage: "issue",
+    stageLabel: "Sifarişə hazır",
+    nextActor: "Təchizat",
+    action: "Sifarişi rəsmiləşdir",
+    actionKind: "issue",
+    rfq: "RFQ-1015",
+    linesDone: null,
+    lines: [
+      {name: "Boya fırçası", ordered: 25, received: 0, unit: "ədəd", remaining: 25}
+    ],
+    suppliers: [
+      {name: "Təchizatçı F", po: "", ordered: 25, received: 0, status: "Sifarişə hazır", unitPrice: "2.40 AZN", tax: "0.00 AZN", total: "60.00 AZN"}
+    ],
+    terms: {supplier: "Təchizatçı F", qty: "25 ədəd", price: "2.40 AZN", tax: "0.00 AZN", total: "60.00 AZN"}
+  },
+  {
+    id: "PR-1052",
+    title: "Təmizlik dəsti — qarışıq vahidlər",
+    department: "Təmizlik",
+    owner: "Təchizat",
+    date: "01.12.2026",
+    product: "Təmizlik dəsti",
+    unit: "sətir",
+    qty: 2,
+    received: 1,
+    stage: "receive",
+    stageLabel: "Qismən qəbul edilib",
+    nextActor: "Təchizat",
+    action: "Qəbulu qeyd et",
+    actionKind: "receive",
+    rfq: "RFQ-1016",
+    linesDone: "1 / 2 sətir tamamlanıb",
+    lines: [
+      {name: "Maye sabun", ordered: 20, received: 20, unit: "litr", remaining: 0},
+      {name: "Mikrofiber bez", ordered: 30, received: 10, unit: "ədəd", remaining: 20}
+    ],
+    suppliers: [
+      {name: "Təchizatçı G", po: "PO-1052-G", ordered: 50, received: 30, status: "Qismən qəbul edilib", remaining: 20, note: "Mikrofiber bez: 20 ədəd qalıb"}
+    ],
+    terms: null
+  }
+];
+
+const queues = [
+  {key: "all", label: "Bütün alışlar", color: "var(--wh-dot-a)", unit: "alış"},
+  {key: "quotes", label: "Qiymət toplanır", color: "var(--wh-dot-c)", unit: "alış", note: "Qiymət toplanmalı olan alışlar."},
+  {key: "mgmt", label: "Rəhbər təsdiqi gözlənilir", color: "var(--wh-dot-b)", unit: "alış", note: "Alış məbləği rəhbər təsdiqini gözləyir. Bir alışda bir neçə təchizatçı sifarişi ola bilər."},
+  {key: "receive", label: "Qəbul gözlənilir", color: "var(--wh-dot-d)", unit: "alış", note: "Qalan qəbulu olan alışlar. Bir alışda bir neçə sifariş ola bilər."}
+];
+
+let mode = "all";
+let selected = purchases[0];
+let query = "";
+let highlightPo = null;
+
+const el = id => document.getElementById(id);
+const isMobile = () => document.body.classList.contains("mobile") || window.innerWidth < 680;
+
+function matchesQuery(p, term) {
+  if (!term) return {ok: true, po: null};
+  const t = term.toLocaleLowerCase("az");
+  const fields = [
+    p.title, p.id, p.product, p.rfq, p.stageLabel, p.nextActor, p.department, p.owner
+  ].join(" ").toLocaleLowerCase("az");
+  if (fields.includes(t)) return {ok: true, po: null};
+  for (const s of p.suppliers) {
+    const bag = [s.name, s.po].join(" ").toLocaleLowerCase("az");
+    if (bag.includes(t)) return {ok: true, po: s.po || null};
+  }
+  for (const line of (p.lines || [])) {
+    if (line.name.toLocaleLowerCase("az").includes(t)) return {ok: true, po: null};
+  }
+  return {ok: false, po: null};
+}
+
+function inQueue(p) {
+  if (mode === "all") return true;
+  return p.stage === mode;
+}
+
+function filtered() {
+  const term = query.trim();
+  const out = [];
+  for (const p of purchases) {
+    if (!inQueue(p)) continue;
+    const m = matchesQuery(p, term);
+    if (m.ok) out.push({p, matchedPo: m.po});
+  }
+  return out;
+}
+
+function queueCounts() {
+  return {
+    all: purchases.length,
+    quotes: purchases.filter(p => p.stage === "quotes").length,
+    mgmt: purchases.filter(p => p.stage === "mgmt").length,
+    receive: purchases.filter(p => p.stage === "receive").length
+  };
+}
+
+function openReceivePreview(poCode) {
+  const p = purchases.find(x => x.suppliers.some(s => s.po === poCode));
+  const s = p && p.suppliers.find(x => x.po === poCode);
+  if (!s) return;
+  const rem = (s.remaining != null) ? s.remaining : Math.max(s.ordered - s.received, 0);
+  const outstandingLines = (p.lines || []).filter(l => l.remaining > 0);
+  el("modal-title").textContent = "Qəbulu qeyd et";
+  el("modal-body").innerHTML =
+    "<p><strong>" + p.title + "</strong></p>" +
+    "<p class='muted'>Tələb № " + p.id + "</p>" +
+    "<p><strong>" + s.name + "</strong><br>Sifariş № " + s.po + "</p>" +
+    (p.id === "PR-1044"
+      ? "<p>Sifariş: <strong>20 qutu</strong><br>Qəbul edilib: <strong>12 qutu</strong><br>Qalan: <strong>8 qutu</strong></p>"
+      : "<p>Sifariş üzrə qalan qəbul.</p>" +
+        (outstandingLines.length
+          ? "<p>" + outstandingLines.map(l => "<strong>" + l.name + ":</strong> " + l.remaining + " " + l.unit).join("<br>") + "</p>"
+          : (rem ? "<p>Qalan: <strong>" + rem + "</strong></p>" : "")));
+  el("modal").classList.add("open");
+}
+
+function showDetailPanel(show) {
+  const wrap = el("detail-wrap");
+  const list = el("list-wrap");
+  if (!isMobile()) {
+    wrap.classList.add("open");
+    list.classList.remove("hide-mobile");
+    return;
+  }
+  if (show) {
+    wrap.classList.add("open");
+    list.classList.add("hide-mobile");
+  } else {
+    wrap.classList.remove("open");
+    list.classList.remove("hide-mobile");
+  }
+}
+
+function progressLabel(p) {
+  if (p.stage === "receive") {
+    if (p.lines && p.lines.length > 1) return p.linesDone;
+    return p.received + " / " + p.qty + " " + p.unit;
+  }
+  if (p.stage === "mgmt" && p.terms) {
+    return p.terms.total;
+  }
+  return p.qty + " " + p.unit;
+}
+
+function renderDetail(p) {
+  if (!p) {
+    el("detail").innerHTML = "<p class='empty'>Seçilmiş alış yoxdur.</p>";
+    showDetailPanel(false);
+    return;
+  }
+  showDetailPanel(true);
+  const remain = Math.max(p.qty - p.received, 0);
+  const pct = p.stage === "receive" && p.lines && p.lines.length > 1
+    ? Math.round(100 * p.received / p.qty)
+    : (p.qty ? Math.round(100 * p.received / p.qty) : 0);
+
+  let actionHtml = "";
+  if (p.actionKind === "receive") {
+    const target = p.suppliers.find(s => (s.remaining || 0) > 0 || (s.po && s.received < s.ordered));
+    const po = target && target.po ? target.po : "";
+    const remLabel = p.id === "PR-1044"
+      ? "8 qutu · Sifariş № PO-1044-B"
+      : (target && target.note ? target.note + " · Sifariş № " + po : (po ? "Sifariş № " + po : ""));
+    actionHtml =
+      "<button type='button' class='btn' data-receive='" + po + "'>" + p.action + "</button>" +
+      (remLabel ? "<span class='muted'>" + remLabel + "</span>" : "");
+  } else if (p.actionKind === "quotes" || p.actionKind === "issue") {
+    actionHtml = "<button type='button' class='btn'>" + p.action + "</button>";
+  } else {
+    actionHtml =
+      "<span class='pill warn'>" + p.action + "</span>" +
+      "<div class='meta-grid' style='margin-top:10px;width:100%'>" +
+      "<div><span>Qərar verən</span><strong>" + p.nextActor + "</strong></div>" +
+      "<div><span>Təchizatçı</span><strong>" + p.terms.supplier + "</strong></div>" +
+      "<div><span>Miqdar</span><strong>" + p.terms.qty + "</strong></div>" +
+      "<div><span>Qiymət</span><strong>" + p.terms.price + "</strong></div>" +
+      "<div><span>ƏDV</span><strong>" + p.terms.tax + "</strong></div>" +
+      "<div><span>Yekun</span><strong>" + p.terms.total + "</strong></div>" +
+      "</div>";
+  }
+
+  const rows = p.suppliers.map(s => {
+    const rem = (s.remaining != null) ? s.remaining : Math.max((s.ordered || 0) - (s.received || 0), 0);
+    const cls = [
+      "sup-row",
+      (highlightPo && s.po === highlightPo) ? "match" : "",
+      rem > 0 && p.stage === "receive" ? "needs" : ""
+    ].filter(Boolean).join(" ");
+    const poLabel = s.po
+      ? (p.stage === "receive"
+          ? "<button type='button' class='name' data-receive='" + s.po + "'>Sifariş № " + s.po + "</button>"
+          : "Sifariş № " + s.po)
+      : "Sifariş hələ yoxdur";
+    let qtyBit;
+    if (p.stage === "receive" && p.lines && p.lines.length > 1) {
+      const left = p.lines.filter(l => l.remaining > 0).map(l => l.remaining + " " + l.unit).join(", ");
+      qtyBit = "<span style='text-align:right'><b>" + p.linesDone.replace(" tamamlanıb", "") + "</b>" +
+        (left ? "<small>qalan: " + left + "</small>" : "") + "</span>";
+    } else if (p.stage === "receive" && s.ordered) {
+      qtyBit = "<span style='text-align:right'><b>" + s.received + "/" + s.ordered + "</b> " + p.unit +
+        (rem > 0 ? "<small>qalan " + rem + " " + p.unit + "</small>" : "<small>&nbsp;</small>") + "</span>";
+    } else if (s.unitPrice) {
+      qtyBit = "<span style='text-align:right'><b>" + s.total + "</b><small>" + s.unitPrice + (s.tax ? " · ƏDV " + s.tax : "") + "</small></span>";
+    } else {
+      qtyBit = "<span class='muted'>" + s.status + "</span>";
+    }
+    return "<div class='" + cls + "'>" +
+      "<span><strong>" + s.name + "</strong><small><br>" + poLabel + "<br>" + s.status +
+      (s.note ? "<br>" + s.note : "") +
+      "</small></span>" + qtyBit + "</div>";
+  }).join("");
+
+  const linesHtml = (p.lines && p.lines.length > 1)
+    ? "<h4>Məhsullar</h4>" + p.lines.map(l =>
+        "<div class='line-row'><span>" + l.name + "</span>" +
+        "<span><b>" + l.received + "/" + l.ordered + "</b> " + l.unit +
+        (l.remaining > 0 ? " · qalan " + l.remaining : "") + "</span></div>"
+      ).join("")
+    : "";
+
+  const progressBlock = p.stage === "receive"
+    ? "<section><span class='big'>" + (p.lines && p.lines.length > 1 ? p.received + "/" + p.qty : p.received) +
+      "</span>" + (p.lines && p.lines.length > 1 ? " sətir tamamlanıb" : " / " + p.qty + " " + p.unit) +
+      "<p class='muted'>" + (p.lines && p.lines.length > 1
+        ? (p.linesDone || "")
+        : ("Qalan " + remain + " " + p.unit)) + "</p>" +
+      "<div class='prog " + (remain ? "partial" : "") + "'><i style='width:" + pct + "%'></i></div></section>"
+    : "";
+
+  el("detail").innerHTML =
+    "<small>Tələb № " + p.id + (p.rfq ? " · Qiymət sorğusu № " + p.rfq : "") + "</small>" +
+    "<h3>" + p.title + "</h3>" +
+    "<span class='pill " + (p.stage === "receive" || p.stage === "mgmt" ? "warn" : "") + "'>" + p.stageLabel + "</span>" +
+    progressBlock +
+    "<section class='meta-grid'>" +
+    "<div><span>Şöbə</span><strong>" + p.department + "</strong></div>" +
+    "<div><span>Məsul</span><strong>" + p.nextActor + "</strong></div>" +
+    "<div><span>Tarix</span><strong>" + p.date + "</strong></div>" +
+    "<div><span>Ödəniş</span><strong>—</strong></div>" +
+    "</section>" +
+    linesHtml +
+    "<h4>Təchizatçılar</h4>" + rows +
+    "<div class='actions'>" + actionHtml + "</div>";
+
+  el("detail").querySelectorAll("[data-receive]").forEach(b => {
+    b.onclick = () => openReceivePreview(b.getAttribute("data-receive"));
+  });
+}
+
+function render() {
+  const counts = queueCounts();
+  const ops = queues.filter(q => q.key !== "all");
+  el("cards").innerHTML = ops.map(q =>
+    "<button type='button' class='card' aria-pressed='" + (mode === q.key) + "' data-mode='" + q.key + "'>" +
+    "<span class='lbl'><span class='dot' style='background:" + q.color + "'></span>" + q.label + "</span>" +
+    "<b>" + counts[q.key] + "</b>" +
+    "<span class='unit'>" + q.unit + "</span></button>"
+  ).join("");
+
+  const qMeta = queues.find(q => q.key === mode) || queues[0];
+  if (mode === "all") {
+    el("count-note").innerHTML = "Davam edən alışlar. Növbə kartı uyğun siyahını açır.";
+  } else {
+    el("count-note").innerHTML = qMeta.note +
+      " · <a href='#all' id='back-all'>← Bütün alışlara qayıt</a>";
+  }
+
+  const rows = filtered();
+  highlightPo = null;
+  if (query.trim()) {
+    const hit = rows.find(r => r.matchedPo);
+    if (hit) highlightPo = hit.matchedPo;
+  }
+
+  if (!rows.find(r => r.p === selected)) selected = rows[0] ? rows[0].p : null;
+  el("list-title").textContent = qMeta.label;
+
+  if (!rows.length) {
+    el("list").innerHTML = "<p class='empty'>Uyğun alış tapılmadı.</p>";
+  } else {
+    el("list").innerHTML =
+      "<table><thead><tr><th>Alış</th><th>Mərhələ</th><th>Məsul</th><th>Əməliyyat</th></tr></thead><tbody>" +
+      rows.map(({p, matchedPo}) => {
+        let extra = "<small>" + p.department + " · " + progressLabel(p) + "</small>";
+        if (p.stage === "receive" && p.id === "PR-1044") {
+          extra =
+            "<small>Qəbul <strong>42/50</strong> qutu · qalan 8</small>" +
+            "<div class='split'>A 30/30 · B 12/20</div>";
+        } else if (p.stage === "receive" && p.lines && p.lines.length > 1) {
+          extra =
+            "<small>" + p.linesDone + "</small>" +
+            "<div class='split'>" + p.lines.filter(l => l.remaining > 0).map(l => l.name + " " + l.remaining + " " + l.unit).join(" · ") + "</div>";
+        } else if (p.stage === "mgmt" && p.terms) {
+          extra = "<small>" + p.terms.supplier + " · " + p.terms.total + "</small>";
+        }
+        if (matchedPo) {
+          extra += "<div class='split'>Sifariş № " + matchedPo + "</div>";
+        }
+        return "<tr class='" + (selected && selected.id === p.id ? "sel" : "") + "'>" +
+          "<td><button type='button' class='name' data-id='" + p.id + "'>" + p.title + "</button>" +
+          "<small>Tələb № " + p.id + (p.rfq ? " · Qiymət sorğusu № " + p.rfq : "") + "</small>" + extra + "</td>" +
+          "<td>" + p.stageLabel + "</td>" +
+          "<td>" + p.nextActor + "</td>" +
+          "<td><strong>" + p.action + "</strong></td></tr>";
+      }).join("") + "</tbody></table>";
+  }
+
+  el("cards").querySelectorAll("button").forEach(b => {
+    b.onclick = () => {
+      const next = b.getAttribute("data-mode");
+      mode = (mode === next) ? "all" : next;
+      render();
+      showDetailPanel(false);
+    };
+  });
+  const backAll = el("back-all");
+  if (backAll) {
+    backAll.onclick = e => {
+      e.preventDefault();
+      mode = "all";
+      render();
+    };
+  }
+  el("list").querySelectorAll("button.name").forEach(b => {
+    b.onclick = () => {
+      selected = purchases.find(p => p.id === b.getAttribute("data-id"));
+      renderDetail(selected);
+      el("list").querySelectorAll("tr").forEach(tr => tr.classList.remove("sel"));
+      const tr = b.closest("tr");
+      if (tr) tr.classList.add("sel");
+      showDetailPanel(true);
+    };
+  });
+  renderDetail(selected);
+  if (!isMobile()) showDetailPanel(!!selected);
+  else if (!el("detail-wrap").classList.contains("open")) showDetailPanel(false);
+}
+
+el("q").addEventListener("input", () => {
+  query = el("q").value;
+  const rows = filtered();
+  if (query.trim() && rows.length) {
+    selected = rows[0].p;
+    if (rows[0].matchedPo) highlightPo = rows[0].matchedPo;
+  }
+  render();
+});
+el("back-list").onclick = () => showDetailPanel(false);
+el("modal-ok").onclick = () => el("modal").classList.remove("open");
+el("modal").addEventListener("click", e => { if (e.target === el("modal")) el("modal").classList.remove("open"); });
+el("btn-new").onclick = e => { e.preventDefault(); };
+el("dev-desk").onclick = () => {
+  document.body.classList.remove("mobile");
+  showDetailPanel(!!selected);
+};
+el("dev-mob").onclick = () => {
+  document.body.classList.add("mobile");
+  showDetailPanel(false);
+};
+
+render();
+</script>
+</body>
+</html>

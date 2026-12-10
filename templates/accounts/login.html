@@ -42,11 +42,11 @@
         {% csrf_token %}
         <label>
           <span class="cp-meta">{% translate "E-poçt" %}</span>
-          <input class="cp-input mt-1" type="email" name="email" autocomplete="username" required placeholder="office@asbc.az">
+          <input class="cp-input mt-1" id="cp-login-email" type="email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="office@asbc.az">
         </label>
         <label>
           <span class="cp-meta">{% translate "Şifrə" %}</span>
-          <input class="cp-input mt-1" type="password" name="password" autocomplete="current-password" required>
+          <input class="cp-input mt-1" id="cp-login-password" type="password" name="password" autocomplete="current-password" required>
         </label>
         <button class="cp-btn w-full mt-2" type="submit">{% translate "Daxil ol" %}</button>
         <p class="cp-meta mt-3" style="text-align:center;">

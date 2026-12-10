@@ -88,6 +88,28 @@ def is_safe_portal_path(url: str, *, allowed_hosts: set[str] | None = None) -> b
     return any(path == p.rstrip("/") or path.startswith(p) for p in _ALLOWED_PREFIXES)
 
 
+def portal_prefixes_for(user) -> tuple[str, ...]:
+    """URL prefixes of the portals this user may actually enter."""
+    if user is None or not getattr(user, "is_authenticated", False):
+        return ()
+    prefixes: list[str] = []
+    if user.can_access_erp():
+        prefixes += ["/erp/", "/management/"]
+    if user.can_access_finance_portal():
+        prefixes.append("/finance/")
+    if user.can_access_security_portal():
+        prefixes.append("/security/")
+    if user.can_access_portal() or getattr(user, "role", "") == "resident_user":
+        prefixes.append("/portal/")
+    return tuple(prefixes)
+
+
+def is_path_in_user_portals(url: str, user) -> bool:
+    """True when ``url`` stays inside a portal ``user`` is allowed to open."""
+    path = urlsplit(url or "").path or "/"
+    return any(path == p.rstrip("/") or path.startswith(p) for p in portal_prefixes_for(user))
+
+
 def append_from_param(target_url: str, origin_url: str) -> str:
     """Attach validated ``from`` origin onto ``target_url``."""
     origin = normalize_portal_path(origin_url)
@@ -150,6 +172,34 @@ def fallback_for_request(request) -> str:
             return _ok(reverse("erp:work_orders"))
         if name in {"space_detail"}:
             return _ok(reverse("erp:spaces"))
+        if name == "ventilation_device":
+            device_id = kwargs.get("pk")
+            if device_id:
+                try:
+                    from apps.property.models import VentilationDevice
+
+                    device = (
+                        VentilationDevice.objects.select_related("floor_plan")
+                        .filter(pk=device_id)
+                        .first()
+                    )
+                    if device:
+                        return _ok(
+                            reverse(
+                                "erp:ventilation_floor",
+                                kwargs={"floor_id": device.floor_plan.floor_id},
+                            )
+                        )
+                except Exception:
+                    pass
+            return _ok(reverse("erp:ventilation_floors"))
+        if name in {
+            "ventilation_floor",
+            "ventilation_plan_image",
+            "ventilation_placement_save",
+            "ventilation_device_launch",
+        }:
+            return _ok(reverse("erp:ventilation_floors"))
         if name.startswith("crm_"):
             # Best-effort CRM parents
             mapping = {
@@ -176,6 +226,8 @@ def fallback_for_request(request) -> str:
             return _ok(reverse("finance:invoices"))
         if name in {"payable_detail"}:
             return _ok(reverse("finance:payables"))
+        if name in {"lease_application_detail"}:
+            return _ok(reverse("finance:lease_applications"))
         return _ok(reverse("finance:home")) if name != "home" else ""
 
     if ns == "security":
@@ -203,6 +255,8 @@ def fallback_for_request(request) -> str:
             return _ok(reverse("portal:invoices"))
         if name in {"employee_access_detail"}:
             return _ok(reverse("portal:employees"))
+        if name in {"ventilation_floor", "ventilation_device_launch"}:
+            return _ok(reverse("portal:ventilation"))
         if name in {"choose_companies"}:
             return ""
         return _ok(reverse("portal:home")) if name != "home" else ""
@@ -213,7 +267,11 @@ def fallback_for_request(request) -> str:
 def resolve_back_target(request) -> str:
     """Prefer explicit ``from`` query, else structural fallback."""
     raw = (request.GET.get("from") or "").strip()
-    if raw and is_safe_portal_path(raw, allowed_hosts={request.get_host()}):
+    if (
+        raw
+        and is_safe_portal_path(raw, allowed_hosts={request.get_host()})
+        and is_path_in_user_portals(raw, getattr(request, "user", None))
+    ):
         target = normalize_portal_path(raw)
         current = normalize_portal_path(request.get_full_path())
         if target and target != current:

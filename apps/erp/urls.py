@@ -127,6 +127,11 @@ urlpatterns = [
         views.ReceptionGuestListCheckInView.as_view(),
         name="reception_guest_list_check_in",
     ),
+    path(
+        "reception/guest-list/<int:pk>/cancel-pending/",
+        views.ReceptionGuestListCancelPendingView.as_view(),
+        name="reception_guest_list_cancel_pending",
+    ),
     path("reception/guest-lookup/", views.ReceptionGuestLookupView.as_view(), name="reception_guest_lookup"),
     path("reception/export/", views.ReceptionExportView.as_view(), name="reception_export"),
     path("alerts/", views.NotificationListView.as_view(), name="alerts"),

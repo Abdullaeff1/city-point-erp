@@ -1,0 +1,12 @@
+{% load i18n %}
+{# Accurate actual vs recorded departure — never infer actual from checkout/ID/reader. #}
+{% if v.status == "inside" or not v.check_out_at and not v.check_out_recorded_at %}
+—
+{% else %}
+<span class="cp-checkout-times"{% if time_title %} title="{{ time_title }}"{% endif %}>
+  <span class="cp-meta">{% translate "Faktiki çıxış" %}</span>
+  <span>{% if v.actual_departure_at %}{{ v.actual_departure_at|date:time_format }}{% else %}{% translate "Məlum deyil" %}{% endif %}</span>
+  <span class="cp-meta">{% translate "Çıxışın qeydə alındığı vaxt" %}</span>
+  <span>{% if v.check_out_recorded_at %}{{ v.check_out_recorded_at|date:time_format }}{% elif v.check_out_at %}{{ v.check_out_at|date:time_format }}{% else %}—{% endif %}</span>
+</span>
+{% endif %}

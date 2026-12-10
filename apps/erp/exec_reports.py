@@ -495,7 +495,7 @@ def build_warehouse_report(params: dict) -> dict:
 
 def build_finance_report(params: dict) -> dict:
     """Operational AR (billing) vs posted AR (GL) as of date_to; activity in range."""
-    from apps.accounting.coa import code_for
+    from apps.accounting.coa import ar_ledger_codes
     from apps.accounting.models import JournalEntry, JournalLine
     from apps.billing.models import Invoice, InvoiceStatus, Payment
     from apps.billing.services import invoice_balance_as_of
@@ -559,11 +559,11 @@ def build_finance_report(params: dict) -> dict:
             }
         )
 
-    ar_code = code_for("ar")
+    ar_codes = ar_ledger_codes()  # AR rolu (110) + 214 icarə AR ailəsi
     ar_lines = JournalLine.objects.filter(
         entry__posted=True,
         entry__entry_date__lte=as_of,
-        account__code=ar_code,
+        account__code__in=ar_codes,
     )
     posted_debit = ar_lines.aggregate(s=Sum("debit"))["s"] or Decimal("0")
     posted_credit = ar_lines.aggregate(s=Sum("credit"))["s"] or Decimal("0")
@@ -578,7 +578,7 @@ def build_finance_report(params: dict) -> dict:
     reconciling_total = Decimal("0")
     for je in unposted_pay.prefetch_related("lines__account"):
         amt = sum(
-            (ln.credit or Decimal("0") for ln in je.lines.all() if ln.account.code == ar_code),
+            (ln.credit or Decimal("0") for ln in je.lines.all() if ln.account.code in ar_codes),
             Decimal("0"),
         )
         if amt <= 0:
@@ -599,7 +599,7 @@ def build_finance_report(params: dict) -> dict:
         "currency": "AZN",
         "rule_operational": "Billing: issue_date≤as_of − payments paid_at≤as_of (DRAFT/VOID yox)",
         "rule_posted": (
-            "GL: posted JE, entry_date≤as_of, hesab 110 (AR). "
+            "GL: posted JE, entry_date≤as_of, AR hesabı (110) + 214 icarə subhesabları. "
             "Backdated post effective date-ə düşür; 'həmin gün bilirdik' = snapshot."
         ),
         "invoiced": invoiced,

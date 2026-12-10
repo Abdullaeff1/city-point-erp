@@ -1,55 +1,309 @@
 {% extends "erp/base.html" %}
-{% load i18n cp_nav %}
+{% load i18n l10n static cp_nav %}
 {% block page_title %}{% translate "İş sifarişləri" %}{% endblock %}
 {% block heading %}{% translate "İş sifarişləri" %}{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/cp-work-orders.css' %}">
+{% endblock %}
 {% block content %}
-<p class="mb-3 flex gap-2" style="flex-wrap:wrap">
-  {% if can_create_wo %}
-  {% url 'erp:work_order_create' as wo_create_url %}
-  <a class="cp-btn" href="{{ wo_create_url|with_from:request }}"><i data-lucide="plus" width="16" height="16"></i> {% translate "Yeni iş tapşırığı" %}</a>
+<div class="cp-wo-desk{% if detail_open %} is-detail-open{% endif %}">
+
+  <div class="cp-wo-toolbar">
+    <div>
+      <p class="cp-wo-kicker">{% translate "Təchizat şöbəsi" %}</p>
+      <h2 class="cp-wo-title">{% translate "İş sifarişləri" %}</h2>
+    </div>
+    <div class="cp-wo-toolbar-actions">
+      <a class="cp-btn-ghost" href="{{ maintenance_plans_url }}">
+        <i data-lucide="calendar-clock" width="16" height="16"></i>
+        {% translate "Texniki xidmət planları" %}
+      </a>
+      {% if can_create_wo %}
+      <a class="cp-btn" href="{{ wo_create_url|with_from:request }}">
+        <i data-lucide="plus" width="16" height="16"></i>
+        {% translate "Yeni iş sifarişi" %}
+      </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="cp-wo-cards" role="tablist" aria-label="{% translate 'İş sifarişi növbələri' %}">
+    <a class="cp-wo-card" role="tab" href="{% url 'erp:work_orders' %}{{ queue_url_open }}"
+       aria-pressed="{% if queue == 'open' %}true{% else %}false{% endif %}">
+      <span class="cp-wo-dot is-open" aria-hidden="true"></span>
+      {% translate "Açıq" %}
+      <b>{{ open_count }}</b>
+      <span class="cp-wo-unit">{% translate "iş sifarişi" %}</span>
+    </a>
+    <a class="cp-wo-card" role="tab" href="{% url 'erp:work_orders' %}{{ queue_url_material }}"
+       aria-pressed="{% if queue == 'material' %}true{% else %}false{% endif %}">
+      <span class="cp-wo-dot is-material" aria-hidden="true"></span>
+      {% translate "Material gözləyir" %}
+      <b>{{ material_count }}</b>
+      <span class="cp-wo-unit">{% translate "iş sifarişi" %}</span>
+    </a>
+    <a class="cp-wo-card" role="tab" href="{% url 'erp:work_orders' %}{{ queue_url_mine }}"
+       aria-pressed="{% if queue == 'mine' %}true{% else %}false{% endif %}">
+      <span class="cp-wo-dot is-mine" aria-hidden="true"></span>
+      {% translate "Mənə təyin" %}
+      <b>{{ mine_count }}</b>
+      <span class="cp-wo-unit">{% translate "iş sifarişi" %}</span>
+    </a>
+    <a class="cp-wo-card" role="tab" href="{% url 'erp:work_orders' %}{{ queue_url_all }}"
+       aria-pressed="{% if queue == 'all' %}true{% else %}false{% endif %}">
+      <span class="cp-wo-dot is-all" aria-hidden="true"></span>
+      {% translate "Hamısı" %}
+      <b>{{ all_count }}</b>
+      <span class="cp-wo-unit">{% translate "iş sifarişi" %}</span>
+    </a>
+  </div>
+
+  <p class="cp-wo-note">
+    {{ queue_note }}
+    {% if wait_filter and wait_filter != 'material' %}
+    · {% translate "Gözləmə səbəbi süzgəci aktivdir." %}
+    · <a href="{{ queue_url_open }}">{% translate "Süzgəci sıfırla" %}</a>
+    {% endif %}
+  </p>
+
+  {% if wait_reason_filters %}
+  <div class="cp-wo-wait-filters" aria-label="{% translate 'Müraciət gözləmə səbəbləri' %}">
+    <span class="cp-wo-muted">{% translate "Gözləmə səbəbi:" %}</span>
+    {% for wr in wait_reason_filters %}
+    <a class="cp-wo-chip{% if wr.active %} is-active{% endif %}" href="{{ wr.url }}">{{ wr.label }}</a>
+    {% endfor %}
+  </div>
   {% endif %}
-  <a class="cp-btn-ghost" href="{% url 'erp:maintenance_plans' %}"><i data-lucide="calendar-clock" width="16" height="16"></i> {% translate "Texniki xidmət planları" %}</a>
-</p>
-<p class="cp-meta mb-3">{% translate "Cəmi" %}: <strong>{{ work_order_total }}</strong></p>
-<div class="cp-card" style="overflow-x:auto;">
-  <table class="cp-table">
-    <thead>
-      <tr>
-        <th>{% translate "Kod" %}</th>
-        <th>{% translate "Başlıq" %}</th>
-        <th>{% translate "Status" %}</th>
-        <th>{% translate "Mənbə" %}</th>
-        <th>{% translate "Podratçı" %}</th>
-        <th>{% translate "Müraciət" %}</th>
-        <th>{% translate "Şirkət" %}</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for wo in work_orders %}
-      <tr>
-        <td>{% url 'erp:work_order_detail' wo.code as wo_url %}<a href="{{ wo_url|with_from:request }}">{{ wo.code }}</a></td>
-        <td>{{ wo.title }}</td>
-        <td>{{ wo.get_status_display }}</td>
-        <td>{% if wo.ticket_id %}{% translate "Müraciət" %}{% else %}{% translate "Planlı" %}{% endif %}</td>
-        <td>{{ wo.contractor.name|default:"—" }}</td>
-        <td>{% if wo.can_view_ticket_link %}<a href="{% url 'erp:ticket_detail' wo.ticket.code %}">{{ wo.ticket.code }}</a>{% elif wo.ticket_id %}{{ wo.ticket.code }}{% else %}—{% endif %}</td>
-        <td>{{ wo.ticket.company.name|default:"—" }}</td>
-      </tr>
-      {% empty %}
-      <tr><td colspan="7">{% if can_create_wo %}{% translate "İş sifarişi yoxdur. Yeni iş tapşırığı yaradın və ya ticketdən bağlayın." %}{% else %}{% translate "İş sifarişi yoxdur. Ticketdən yaradın." %}{% endif %}</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+
+  <div class="cp-wo-layout">
+    <div class="cp-wo-list-wrap">
+      <div class="cp-wo-panel">
+        <div class="cp-wo-panel-bar">
+          <h3>{{ list_title }}</h3>
+          <form method="get" class="cp-wo-panel-bar" style="margin:0;gap:8px;">
+            {% if queue %}<input type="hidden" name="queue" value="{{ queue }}">{% endif %}
+            {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
+            {% if wait_filter %}<input type="hidden" name="wait" value="{{ wait_filter }}">{% endif %}
+            <label class="sr-only" for="cp-wo-q">{% translate "İş sifarişində axtar" %}</label>
+            <input id="cp-wo-q" class="cp-wo-search" type="search" name="q" value="{{ q }}"
+                   placeholder="{% translate 'WO, başlıq və ya TK kodu' %}">
+            <button class="cp-btn" type="submit">{% translate "Axtar" %}</button>
+          </form>
+        </div>
+
+        <div class="cp-wo-scroll">
+          {% if work_orders %}
+          <table class="cp-wo-table">
+            <thead>
+              <tr>
+                <th>{% translate "İş sifarişi" %}</th>
+                <th>{% translate "Status / gözləmə" %}</th>
+                <th>{% translate "Təyin" %}</th>
+                <th>{% translate "Əməliyyat" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in work_orders %}
+              <tr class="cp-wo-row{% if selected_work_order and selected_work_order.code == row.code %} is-selected{% endif %}"
+                  data-wo="{{ row.code }}"
+                  data-select-url="{% url 'erp:work_orders' %}?{% if queue %}queue={{ queue }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}{% if wait_filter %}wait={{ wait_filter }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}{% if work_order_page.number > 1 %}page={{ work_order_page.number }}&{% endif %}wo={{ row.code }}&detail=1"
+                  tabindex="0"
+                  aria-selected="{% if selected_work_order and selected_work_order.code == row.code %}true{% else %}false{% endif %}">
+                <td>
+                  <span class="cp-wo-name">{{ row.title }}</span>
+                  <small>
+                    {{ row.code }}
+                    {% if row.ticket_code %}
+                      · {% translate "Müraciət" %} {{ row.ticket_code }}
+                    {% else %}
+                      · {{ row.source_label }}
+                    {% endif %}
+                  </small>
+                  {% if row.material_summary %}<small>{{ row.material_summary }}</small>{% endif %}
+                  {% if row.timing_label %}
+                  <div class="cp-wo-split{% if row.timing_kind == 'overdue' or row.timing_kind == 'ticket_sla' %} is-late{% endif %}">
+                    {{ row.timing_label }}
+                    {% if row.timing_kind == 'ticket_sla' %} · {% translate "yalnız müraciət SLA" %}{% endif %}
+                    {% if row.timing_kind == 'overdue' %} · {% translate "plan tarixi" %}{% endif %}
+                  </div>
+                  {% endif %}
+                </td>
+                <td>
+                  {{ row.status_label }}
+                  {% if row.wait_label %}<small>{{ row.wait_label }}</small>{% endif %}
+                </td>
+                <td>{{ row.assignee_label }}</td>
+                <td class="cp-wo-row-action">
+                  {% if row.action_kind == 'readonly' or row.action_kind == 'wait' %}
+                  <strong>{{ row.action_label }}</strong>
+                  {% if row.responsible %}<small>{{ row.responsible }}</small>{% endif %}
+                  {% else %}
+                  <a class="cp-wo-name" href="{{ row.action_url|with_from:request }}"><strong>{{ row.action_label }}</strong></a>
+                  {% if row.responsible %}<small>{{ row.responsible }}</small>{% endif %}
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% if work_order_page.has_other_pages %}
+          <p class="cp-wo-muted" style="margin-top:12px;">
+            {{ work_order_page.number }}/{{ work_order_page.paginator.num_pages }}
+            {% if work_order_page.has_previous %}
+            · <a href="?{% if queue %}queue={{ queue }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}{% if wait_filter %}wait={{ wait_filter }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}page={{ work_order_page.previous_page_number }}{% if selected_work_order %}&wo={{ selected_work_order.code }}{% endif %}">{% translate "Əvvəlki" %}</a>
+            {% endif %}
+            {% if work_order_page.has_next %}
+            · <a href="?{% if queue %}queue={{ queue }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}{% if wait_filter %}wait={{ wait_filter }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}page={{ work_order_page.next_page_number }}{% if selected_work_order %}&wo={{ selected_work_order.code }}{% endif %}">{% translate "Növbəti" %}</a>
+            {% endif %}
+          </p>
+          {% endif %}
+          {% else %}
+          <div class="cp-wo-empty">
+            {% if all_count == 0 %}
+            <p>{% translate "İş sifarişi yoxdur." %}</p>
+            {% if can_create_wo %}
+            <p style="margin-top:12px;"><a class="cp-btn" href="{{ wo_create_url|with_from:request }}">{% translate "Yeni iş sifarişi" %}</a></p>
+            {% endif %}
+            {% else %}
+            <p>{% translate "Uyğun iş sifarişi tapılmadı." %}</p>
+            <p><a href="{{ queue_url_all }}">{% translate "Bütün iş sifarişləri" %}</a></p>
+            {% endif %}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="cp-wo-detail-wrap">
+      {% if selected_work_order %}
+      <a class="cp-btn-ghost cp-wo-back"
+         href="{% url 'erp:work_orders' %}?{% if queue %}queue={{ queue }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}{% if wait_filter %}wait={{ wait_filter }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}{% if work_order_page.number > 1 %}page={{ work_order_page.number }}&{% endif %}wo={{ selected_work_order.code }}">{% translate "← Siyahıya qayıt" %}</a>
+      <article class="cp-wo-panel cp-wo-detail" aria-live="polite">
+        <small>
+          {{ selected_work_order.code }}
+          {% if selected_work_order.ticket_code %}
+          · {% translate "Müraciət" %}
+          {% if selected_work_order.can_view_ticket %}
+          <a href="{{ selected_work_order.ticket_url|with_from:request }}">{{ selected_work_order.ticket_code }}</a>
+          {% else %}
+          {{ selected_work_order.ticket_code }}
+          {% endif %}
+          {% endif %}
+        </small>
+        <h3>{{ selected_work_order.title }}</h3>
+        <span class="cp-wo-pill{% if selected_work_order.wait_kind == 'material' %} is-warn{% endif %}">
+          {{ selected_work_order.status_label }}
+          {% if selected_work_order.wait_label %} · {{ selected_work_order.wait_label }}{% endif %}
+        </span>
+
+        {% if selected_work_order.material_summary %}
+        <section>
+          <span class="cp-wo-big">{{ selected_work_order.material_summary }}</span>
+        </section>
+        {% endif %}
+
+        <section class="cp-wo-meta">
+          <div>
+            <span>{% translate "Mənbə" %}</span>
+            <strong>{{ selected_work_order.source_label }}</strong>
+          </div>
+          <div>
+            <span>{% translate "Təyin" %}</span>
+            <strong>{{ selected_work_order.assignee_label }}</strong>
+          </div>
+          <div>
+            <span>{% translate "Yaradılma" %}</span>
+            <strong>{% if selected_work_order.created_at %}{{ selected_work_order.created_at|date:"d.m.Y" }}{% else %}—{% endif %}</strong>
+          </div>
+          <div>
+            <span>{% translate "Plan tarixi" %}</span>
+            <strong>{% if selected_work_order.scheduled_for %}{{ selected_work_order.scheduled_for|date:"d.m.Y" }}{% else %}—{% endif %}</strong>
+          </div>
+        </section>
+
+        {% if selected_work_order.timing_label %}
+        <section>
+          <p class="cp-wo-muted">
+            {% if selected_work_order.timing_kind == 'ticket_sla' %}
+            {% translate "Müraciət SLA" %}: <strong>{{ selected_work_order.timing_label }}</strong>
+            {% elif selected_work_order.timing_kind == 'overdue' %}
+            {% translate "İş sifarişi plan tarixi" %}: <strong>{{ selected_work_order.timing_label }}</strong>
+            {% else %}
+            {% translate "Yaş" %}: <strong>{{ selected_work_order.timing_label }}</strong>
+            {% endif %}
+          </p>
+        </section>
+        {% endif %}
+
+        {% if selected_work_order.material_panel_kind == "structured" and selected_work_order.materials %}
+        <h4>{% translate "Material irəliləyişi" %}</h4>
+        {% for m in selected_work_order.materials %}
+        <div class="cp-wo-line{% if m.uncovered > 0 or m.on_order > 0 %} is-needs{% endif %}">
+          <span>
+            <strong>{{ m.sku_code }}</strong> — {{ m.sku_name }}
+            <small>
+              {% translate "tələb" %} {{ m.required|floatformat:"-3" }} {{ m.unit }}
+              · {% translate "verilib" %} {{ m.issued|floatformat:"-3" }}
+              {% if m.pending_issue %} · {% translate "veriliş gözləyir" %} {{ m.pending_issue|floatformat:"-3" }}{% endif %}
+              {% if m.on_order %} · {% translate "alışda" %} {{ m.on_order|floatformat:"-3" }}{% endif %}
+              {% if m.uncovered %} · {% translate "açıq" %} {{ m.uncovered|floatformat:"-3" }}{% endif %}
+            </small>
+            {% if m.available_for_handover %}
+            <small>{% translate "Verilişə hazır" %}: {{ m.available_for_handover|floatformat:"-3" }} {{ m.unit }}</small>
+            {% endif %}
+            {% if m.still_on_order %}
+            <small>{% translate "Hələ sifarişdə" %}: {{ m.still_on_order|floatformat:"-3" }} {{ m.unit }}</small>
+            {% endif %}
+          </span>
+          <span style="text-align:right;">
+            {% if m.po_code %}
+            <a href="{{ m.po_url|with_from:request }}"><strong>{{ m.po_code }}</strong></a>
+            {% elif m.purchase_code %}
+            <a href="{{ m.purchase_url|with_from:request }}"><strong>{{ m.purchase_code }}</strong></a>
+            {% endif %}
+            <small>{{ m.action_label }}</small>
+          </span>
+        </div>
+        {% endfor %}
+        {% elif selected_work_order.material_panel_kind == "historical" %}
+        <h4>{% translate "Material" %}</h4>
+        <div class="cp-wo-empty" style="text-align:left;padding:14px 12px;">
+          <p style="margin:0;">{{ selected_work_order.material_panel_message }}</p>
+          {% if selected_work_order.material_panel_link_url %}
+          <p style="margin:10px 0 0;">
+            <a class="cp-btn-ghost" href="{{ selected_work_order.material_panel_link_url|with_from:request }}">{{ selected_work_order.material_panel_link_label }}</a>
+          </p>
+          {% endif %}
+        </div>
+        {% elif selected_work_order.material_panel_kind == "empty" %}
+        <h4>{% translate "Material" %}</h4>
+        <p class="cp-wo-muted">{{ selected_work_order.material_panel_message }}</p>
+        {% endif %}
+
+        {% if selected_work_order.responsible %}
+        <section>
+          <p class="cp-wo-muted">{% translate "Məsul tərəf" %}</p>
+          <p><strong>{{ selected_work_order.responsible }}</strong></p>
+        </section>
+        {% endif %}
+
+        <div class="cp-wo-actions">
+          {% if selected_work_order.action_url %}
+          <a class="cp-btn" href="{{ selected_work_order.action_url|with_from:request }}">{{ selected_work_order.action_label }}</a>
+          {% endif %}
+          <a class="cp-btn-ghost" href="{{ selected_work_order.detail_url|with_from:request }}">{% translate "Tam kart" %}</a>
+          {% if selected_work_order.can_view_ticket and selected_work_order.ticket_url %}
+          <a class="cp-btn-ghost" href="{{ selected_work_order.ticket_url|with_from:request }}">{% translate "Müraciət" %}</a>
+          {% endif %}
+        </div>
+      </article>
+      {% else %}
+      <article class="cp-wo-panel cp-wo-detail">
+        <p class="cp-wo-empty">{% translate "Seçilmiş iş sifarişi yoxdur." %}</p>
+      </article>
+      {% endif %}
+    </div>
+  </div>
 </div>
-{% if page_obj and page_obj.paginator.num_pages > 1 %}
-<nav class="flex gap-2 mt-4" style="flex-wrap:wrap;align-items:center;" aria-label="{% translate 'Səhifələmə' %}">
-  {% if page_obj.has_previous %}
-  <a class="cp-btn-ghost" href="?page={{ page_obj.previous_page_number }}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if wait_filter %}&wait={{ wait_filter }}{% endif %}">{% translate "Əvvəlki" %}</a>
-  {% endif %}
-  <span class="cp-meta">{% blocktranslate with page=page_obj.number pages=page_obj.paginator.num_pages %}Səhifə {{ page }} / {{ pages }}{% endblocktranslate %}</span>
-  {% if page_obj.has_next %}
-  <a class="cp-btn-ghost" href="?page={{ page_obj.next_page_number }}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if wait_filter %}&wait={{ wait_filter }}{% endif %}">{% translate "Növbəti" %}</a>
-  {% endif %}
-</nav>
-{% endif %}
+<script src="{% static 'js/cp-work-orders-desk.js' %}"></script>
 {% endblock %}

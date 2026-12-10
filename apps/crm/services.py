@@ -93,9 +93,10 @@ def find_duplicate_leads(
 class CrmLeadService(Service):
     @classmethod
     @transaction.atomic
-    def create_lead(cls, *, actor, data: dict, notify: bool = True) -> Lead:
+    def create_lead(cls, *, actor, data: dict, notify: bool = True, external_id: str | None = None) -> Lead:
         assert_can_mutate_crm(actor)
         lead = Lead(
+            external_id=external_id,
             full_name=(data.get("full_name") or "")[:200],
             email=(data.get("email") or "").strip(),
             phone=(data.get("phone") or "").strip()[:64],
@@ -537,21 +538,14 @@ class CrmOfferService(Service):
                 "offer_id": offer.pk,
                 "version_number": version.version_number,
             }
-            attachments = []
-            if version.pdf_file:
-                try:
-                    version.pdf_file.open("rb")
-                    pdf_bytes = version.pdf_file.read()
-                    version.pdf_file.close()
-                    attachments.append(
-                        (
-                            f"offer_{offer.pk}_v{version.version_number}.pdf",
-                            pdf_bytes,
-                            "application/pdf",
-                        )
-                    )
-                except Exception:  # noqa: BLE001
-                    attachments = []
+            try:
+                with version.pdf_file.open("rb") as pdf:
+                    pdf_bytes = pdf.read()
+            except (OSError, ValueError) as exc:
+                raise DomainError(_("Təklif PDF faylı oxunmadı. Göndəriş dayandırıldı.")) from exc
+            if not pdf_bytes:
+                raise DomainError(_("Təklif PDF faylı boşdur. Göndəriş dayandırıldı."))
+            attachments = [(f"offer_{offer.pk}_v{version.version_number}.pdf", pdf_bytes, "application/pdf")]
 
             def _send():
                 try:
@@ -561,7 +555,7 @@ class CrmOfferService(Service):
                         body=body,
                         template_code="crm.offer.sent",
                         payload=payload,
-                        attachments=attachments or None,
+                        attachments=attachments,
                     )
                 except Exception:  # noqa: BLE001 — dispatch row already marked failed
                     pass

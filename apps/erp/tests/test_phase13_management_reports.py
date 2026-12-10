@@ -93,6 +93,10 @@ class Phase13ManagementReportsTests(TestCase):
         self.co_b = ResidentCompany.objects.create(
             name="P13 Co B", slug="p13-b", portal_active=True
         )
+        from apps.finance.tests.rent_ar_fixtures import assign_test_rent_ar
+
+        assign_test_rent_ar(self.co_a)
+        assign_test_rent_ar(self.co_b)
         self.party_a = party_for_company(self.co_a, ensure=True)
         self.party_b = party_for_company(self.co_b, ensure=True)
         building = Building.objects.create(code="P13B", name="P13B")
@@ -115,6 +119,13 @@ class Phase13ManagementReportsTests(TestCase):
             rent=Decimal("1000"),
             currency="AZN",
         )
+        # Explicit reference date: the report only shows a hold once the lease row was
+        # recorded (created_at <= as_of). Pin the record date inside the November window
+        # so the tests do not depend on the wall-clock day they run on.
+        Lease.objects.filter(pk=self.lease.pk).update(
+            created_at=timezone.make_aware(datetime(2026, 11, 15, 10, 0, 0))
+        )
+        self.lease.refresh_from_db()
         self.wh1 = Warehouse.objects.create(code="P13-W1", name="W1")
         self.wh2 = Warehouse.objects.create(code="P13-W2", name="W2")
         from apps.warehouse.models import SKUWarehouse
@@ -217,6 +228,39 @@ class Phase13ManagementReportsTests(TestCase):
         self.assertEqual(dec4["operational_ar"], Decimal("600.00"))
         self.assertEqual(dec4["posted_ar"], Decimal("600.00"))
         self.assertEqual(dec4["reconciling_unposted_total"], Decimal("0"))
+
+    def test_posted_ar_reads_rent_subaccount_family_not_only_legacy_110(self):
+        """Rent AR posts to a 214.x subaccount; «Posted AR» must read it (read-side only)."""
+        from apps.accounting.coa import ar_ledger_codes
+
+        codes = ar_ledger_codes()
+        self.assertIn("110", codes)
+        self.assertIn("214", codes)
+        self.assertIn("214.90", codes)  # subaccount assigned to the fixture residents
+
+        charge = Charge.objects.create(
+            party=self.party_a,
+            source=ChargeSource.RENT,
+            description="P13 sub",
+            amount=Decimal("250.00"),
+            currency="AZN",
+        )
+        inv = generate_invoice_from_charges(self.party_a, [charge.pk], apply_vat=False)
+        confirm_invoice(inv)
+        inv.refresh_from_db()
+        inv.issue_date = date(2026, 11, 20)  # confirm stamps today; pin the reference date
+        inv.save(update_fields=["issue_date"])
+        je = JournalEntry.objects.get(source="billing.invoice", source_ref=f"invoice:{inv.pk}")
+        # The posting rule is unchanged: rent debits the resident's 214 subaccount.
+        self.assertIn("214.90", [ln.account.code for ln in je.lines.all()])
+        je.entry_date = date(2026, 11, 20)
+        je.save(update_fields=["entry_date"])
+        AccountingService.post_to_gl(je, actor=self.accountant)
+        rep = build_finance_report(
+            {"date_from": date(2026, 11, 1), "date_to": date(2026, 11, 30), "company_id": None}
+        )
+        self.assertEqual(rep["posted_ar"], Decimal("250.00"))
+        self.assertEqual(rep["operational_ar"], Decimal("250.00"))
 
     def test_wo_open_as_of_after_later_close(self):
         wo = WorkOrder.objects.create(

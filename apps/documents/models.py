@@ -313,18 +313,19 @@ class Document(models.Model):
 
         if self.amendments.exists():
             raise ValidationError(_("Əlavəsi olan müqavilə silinə bilməz."))
-        name = self.file.name if self.file else ""
-        storage = self.file.storage if self.file else None
+        names = set(self.versions.exclude(file="").values_list("file", flat=True))
+        if self.file:
+            names.add(self.file.name)
+        storage = self._meta.get_field("file").storage
         result = super().delete(using=using, keep_parents=keep_parents)
 
         def _cleanup():
-            if name and storage:
-                try:
-                    storage.delete(name)
-                except Exception:
-                    pass
+            for name in names:
+                if Document.objects.filter(file=name).exists() or DocumentVersion.objects.filter(file=name).exists():
+                    continue
+                storage.delete(name)
 
-        transaction.on_commit(_cleanup)
+        transaction.on_commit(_cleanup, using=using, robust=True)
         return result
 
 

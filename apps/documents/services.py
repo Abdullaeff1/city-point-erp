@@ -18,25 +18,17 @@ from apps.documents.validation import validate_document_file
 WF_DOCUMENT_APPROVE = "document.approve"
 
 
-def _file_meta(uploaded_or_field) -> dict:
-    name = getattr(uploaded_or_field, "name", "") or ""
-    size = getattr(uploaded_or_field, "size", None)
-    if size is None and hasattr(uploaded_or_field, "file"):
-        try:
-            size = uploaded_or_field.size
-        except Exception:
-            size = 0
-    digest = ""
+def _file_meta(field) -> dict:
     try:
-        if hasattr(uploaded_or_field, "open"):
-            uploaded_or_field.open("rb")
-        data = uploaded_or_field.read()
-        if hasattr(uploaded_or_field, "seek"):
-            uploaded_or_field.seek(0)
-        digest = hashlib.sha256(data).hexdigest()[:16] if data else ""
-    except Exception:
-        digest = ""
-    return {"name": name, "size": size or 0, "hash": digest}
+        with field.storage.open(field.name, "rb") as stored:
+            digest = hashlib.sha256()
+            size = 0
+            for chunk in stored.chunks():
+                digest.update(chunk)
+                size += len(chunk)
+        return {"name": field.name, "size": size, "hash": digest.hexdigest()[:16] if size else ""}
+    except OSError:
+        return {"name": field.name, "size": 0, "hash": ""}
 
 
 class DocumentService(Service):
@@ -139,9 +131,13 @@ class DocumentService(Service):
     @transaction.atomic
     def add_version(cls, document: Document, *, uploaded_file, created_by=None, label: str = "") -> DocumentVersion:
         validate_document_file(uploaded_file)
+        document.refresh_from_db(from_queryset=Document.objects.select_for_update())
         old_meta = _file_meta(document.file) if document.file else {}
-        old_name = document.file.name if document.file else ""
-        old_storage = document.file.storage if document.file else None
+        if document.file and not document.versions.filter(file=document.file.name).exists():
+            DocumentVersion.objects.create(
+                document=document, version_label=document.version or "1",
+                file=document.file.name, created_by=document.updated_by, is_current=False,
+            )
 
         DocumentVersion.objects.filter(document=document, is_current=True).update(is_current=False)
         n = document.versions.count() + 1
@@ -176,14 +172,6 @@ class DocumentService(Service):
             source="erp",
         )
 
-        def _cleanup():
-            if old_name and old_storage and old_name != document.file.name:
-                try:
-                    old_storage.delete(old_name)
-                except Exception:
-                    pass
-
-        transaction.on_commit(_cleanup)
         return ver
 
     @classmethod

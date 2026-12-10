@@ -31,7 +31,7 @@
          id="cp-wh-issues-shortcut">{% translate "Material verilişləri" %}</a>
       {% if can_edit_warehouse %}
       {% url 'erp:warehouse_sku_create' as wh_sku_create_url %}
-      <a class="cp-btn" href="{{ wh_sku_create_url|with_from:request }}">{% translate "Yeni məhsul" %}</a>
+      <a class="cp-btn-accent" href="{{ wh_sku_create_url|with_from:request }}">{% translate "Yeni məhsul" %}</a>
       {% endif %}
     </div>
   </div>

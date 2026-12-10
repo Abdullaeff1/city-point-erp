@@ -13,7 +13,7 @@ class SuggestionTicketTypeTests(TestCase):
         self.assertNotIn("Təklif", str(StaffTicketForm()["ticket_type"]))
         self.assertNotIn("Təklif", str(PortalTicketForm()["ticket_type"]))
 
-    def test_portal_description_is_optional(self):
+    def test_portal_description_is_required(self):
         # slug must be allowed for incident (A.2 type→category map)
         category = TicketCategory.objects.create(name="Təhlükəsizlik", slug="security")
         subcategory = TicketSubcategory.objects.create(
@@ -31,6 +31,6 @@ class SuggestionTicketTypeTests(TestCase):
             }
         )
         rendered = str(form["description"])
-        self.assertNotIn("required", rendered)
-        self.assertTrue(form.is_valid(), form.errors)
-        self.assertEqual(form.cleaned_data["description"], "")
+        self.assertIn("required", rendered)
+        self.assertFalse(form.is_valid())
+        self.assertIn("description", form.errors)

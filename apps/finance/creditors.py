@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -99,7 +99,7 @@ def invoice_creates_liability_as_of(
         invoice.recognized_at is not None
         or invoice.status == SupplierInvoiceStatus.RECOGNIZED
     )
-    if not was_recognized:
+    if not was_recognized or invoice.invoice_date > as_of_end:
         return False
     if invoice.voided_at is not None:
         void_day = timezone.localtime(invoice.voided_at).date()
@@ -114,14 +114,17 @@ def invoice_creates_liability_as_of(
 def invoice_charge_in_period(
     invoice: SupplierInvoice, *, period_start: date, period_end: date
 ) -> Decimal:
-    """Period charge uses AP gross when liability is active at period end and
-    invoice_date falls in the period.
-    """
-    if not (period_start <= invoice.invoice_date <= period_end):
+    """Net change in the recognized liability between the two month boundaries."""
+    if invoice.invoice_date > period_end:
         return Decimal("0.00")
-    if not invoice_creates_liability_as_of(invoice, as_of_end=period_end):
+    at_open = invoice.invoice_date < period_start and invoice_creates_liability_as_of(
+        invoice, as_of_end=period_start - timedelta(days=1)
+    )
+    at_close = invoice_creates_liability_as_of(invoice, as_of_end=period_end)
+    if at_open == at_close:
         return Decimal("0.00")
-    return ap_liability_amount(invoice)
+    amount = ap_liability_amount(invoice)
+    return amount if at_close else -amount
 
 
 def payment_in_period(payment: SupplierPayment, *, period_start: date, period_end: date) -> bool:
@@ -191,7 +194,7 @@ def _contract_value_display(contracts: list[SupplierContract]) -> str:
     return str(SEVERAL)
 
 
-def serialize_qaima_row(invoice: SupplierInvoice, *, index: int) -> dict:
+def serialize_qaima_row(invoice: SupplierInvoice, *, index: int, as_of_end: date | None = None) -> dict:
     party = invoice.supplier_party
     voen = (getattr(party, "tax_id", None) or "").strip()
     ap_gross = ap_liability_amount(invoice)
@@ -220,13 +223,21 @@ def serialize_qaima_row(invoice: SupplierInvoice, *, index: int) -> dict:
         "ap_status_display": invoice.get_status_display(),
         "ap_gross": ap_gross,
         "affects_balance": invoice_creates_liability_as_of(
-            invoice, as_of_end=timezone.localdate()
+            invoice, as_of_end=as_of_end or timezone.localdate()
         ),
         "discrepancy": disc,
         "work_label": invoice.work_label or "",
         "work_category": invoice.work_category or "",
         "contract": invoice.contract,
     }
+
+
+def _register_invoices(period_start: date, period_end: date):
+    # A recognized invoice remains visible through its reversal month.
+    return SupplierInvoice.objects.filter(
+        ~Q(status=SupplierInvoiceStatus.VOID)
+        | Q(recognized_at__isnull=False, invoice_date__lte=period_end, voided_at__date__gte=period_start)
+    )
 
 
 def build_creditor_register(
@@ -236,7 +247,7 @@ def build_creditor_register(
 ) -> dict:
     """Build main creditor table + supporting period context.
 
-    view=faktiki: all non-void invoices in scope for listing/detail.
+    view=faktiki: open documents and recognized invoices through their reversal month.
     view=resmi: amounts only from officially confirmed docs; list still shows
     official_count/total_count against all non-void docs (denominator stable).
     """
@@ -244,7 +255,7 @@ def build_creditor_register(
     resmi = (view or "faktiki").lower() == "resmi"
 
     invoices = list(
-        SupplierInvoice.objects.exclude(status=SupplierInvoiceStatus.VOID)
+        _register_invoices(period_start, period_end)
         .select_related("supplier_party", "contract", "official_confirmed_by")
         .prefetch_related(
             "lines",
@@ -255,21 +266,6 @@ def build_creditor_register(
         )
         .order_by("supplier_party__legal_name", "invoice_date", "id")
     )
-    # Also need voided-with-timestamp for historical balance (prior periods)
-    historical = list(
-        SupplierInvoice.objects.filter(status=SupplierInvoiceStatus.VOID)
-        .exclude(recognized_at=None)
-        .select_related("supplier_party", "contract")
-        .prefetch_related(
-            "lines",
-            Prefetch(
-                "payments",
-                queryset=SupplierPayment.objects.order_by("paid_at", "id"),
-            ),
-        )
-    )
-    all_for_balance = invoices + historical
-
     party_ids = {inv.supplier_party_id for inv in invoices}
     contracts_by_party: dict[int, list[SupplierContract]] = {}
     for c in SupplierContract.objects.filter(supplier_party_id__in=party_ids).order_by(
@@ -280,10 +276,6 @@ def build_creditor_register(
     by_party: dict[int, list[SupplierInvoice]] = {}
     for inv in invoices:
         by_party.setdefault(inv.supplier_party_id, []).append(inv)
-
-    balance_by_party: dict[int, list[SupplierInvoice]] = {}
-    for inv in all_for_balance:
-        balance_by_party.setdefault(inv.supplier_party_id, []).append(inv)
 
     rows = []
     for party_id, docs in sorted(
@@ -296,19 +288,6 @@ def build_creditor_register(
         official_count = len(official_docs)
 
         amount_docs = official_docs if resmi else docs
-        # Balance universe includes historical voids for opening/closing
-        bal_docs = balance_by_party.get(party_id, [])
-        if resmi:
-            bal_docs = [
-                d
-                for d in bal_docs
-                if d.is_official
-                or (
-                    d.status == SupplierInvoiceStatus.VOID
-                    and d.official_confirmed_at is not None
-                )
-            ]
-
         opening_charges = Decimal("0.00")
         opening_payments = Decimal("0.00")
         period_charges = Decimal("0.00")
@@ -316,7 +295,7 @@ def build_creditor_register(
         period_payment_details: list[dict] = []
         period_charge_details: list[dict] = []
 
-        for inv in bal_docs:
+        for inv in amount_docs:
             # Opening: liability as of day before period_start
             day_before = period_start - timedelta(days=1)
             if inv.invoice_date < period_start and invoice_creates_liability_as_of(
@@ -339,14 +318,10 @@ def build_creditor_register(
                 if pay.paid_at < period_start:
                     # Only count if invoice still/was a liability conceptually —
                     # payments always reduce opening if paid before period
-                    if resmi and not inv.is_official:
-                        continue
                     opening_payments += _q2(pay.amount)
                 elif payment_in_period(
                     pay, period_start=period_start, period_end=period_end
                 ):
-                    if resmi and not inv.is_official:
-                        continue
                     period_payments += _q2(pay.amount)
                     period_payment_details.append(
                         {
@@ -438,8 +413,7 @@ def build_creditor_detail(
     row = next((r for r in register["rows"] if r["party_id"] == party.pk), None)
     # Even if Rəsmi hid a zero-official creditor, still show qaimələr for navigation
     docs = list(
-        SupplierInvoice.objects.filter(supplier_party=party)
-        .exclude(status=SupplierInvoiceStatus.VOID)
+        _register_invoices(register["period_start"], register["period_end"]).filter(supplier_party=party)
         .select_related("contract", "official_confirmed_by", "supplier_party")
         .prefetch_related("lines", "payments")
         .order_by("invoice_date", "id")
@@ -447,7 +421,8 @@ def build_creditor_detail(
     resmi = (view or "faktiki").lower() == "resmi"
     list_docs = [d for d in docs if d.is_official] if resmi else docs
     qaimeler = [
-        serialize_qaima_row(inv, index=i + 1) for i, inv in enumerate(list_docs)
+        serialize_qaima_row(inv, index=i + 1, as_of_end=register["period_end"])
+        for i, inv in enumerate(list_docs)
     ]
     contracts = list(
         SupplierContract.objects.filter(supplier_party=party).order_by("code")

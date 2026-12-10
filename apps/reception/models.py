@@ -1,7 +1,30 @@
+import re
+
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+
+VEHICLE_PLATE_MAX_LENGTH = 32
+_PLATE_DASHES = str.maketrans({ch: "-" for ch in "\u2010\u2011\u2012\u2013\u2014\u2212"})
+
+
+# Azerbaijani plate: 2 digits, 1-2 letters, 3 digits - typed as 10-YS-508, "10 YS 508", 77YH221 ...
+AZ_PLATE_RE = re.compile(r"^(\d{2})\s*-?\s*([A-Z]{1,2})\s*-?\s*(\d{3})$")
+
+
+def normalize_vehicle_plate(value) -> str:
+    """Trim, collapse whitespace, unify dash glyphs and upper-case a vehicle plate.
+
+    Plates are text: leading zeros and foreign formats are kept as typed
+    (``0012 AB``, ``B 1234 XY``). An Azerbaijani plate typed in any spacing
+    (``77YH221``, ``77- ye-261``) is written in the standard ``77-YH-221`` form.
+    """
+    text = " ".join(str(value or "").translate(_PLATE_DASHES).split()).upper()
+    match = AZ_PLATE_RE.match(text)
+    if match:
+        return "-".join(match.groups())
+    return text
 
 
 class VisitStatus(models.TextChoices):
@@ -109,6 +132,7 @@ class GuestListImport(models.Model):
         related_name="guest_list_imports",
     )
     scheduled_for = models.DateField()
+    preview_id = models.UUIDField(null=True, editable=False)
     filename = models.CharField(max_length=255, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -121,6 +145,12 @@ class GuestListImport(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["preview_id", "company", "scheduled_for"],
+                name="reception_guest_list_preview_group",
+            )
+        ]
 
     def __str__(self):
         return f"{self.company} · {self.scheduled_for}"
@@ -183,6 +213,12 @@ class GuestVisit(models.Model):
         on_delete=models.SET_NULL,
         related_name="visits",
     )
+    # Set when the whole saved bulk batch (``list_import``) was cancelled before check-in:
+    # the visit is CANCELLED (audited) and no longer shown in the reception journal.
+    batch_cancelled_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    # Optional vehicle plate of THIS visit (a returning guest may arrive in another car);
+    # stored as text, never as a number, so leading zeros and foreign formats survive.
+    vehicle_plate = models.CharField(max_length=VEHICLE_PLATE_MAX_LENGTH, blank=True, default="")
     id_document_held = models.BooleanField(default=False)
     id_document_returned_at = models.DateTimeField(null=True, blank=True)
     document_note = models.CharField(max_length=255, blank=True)

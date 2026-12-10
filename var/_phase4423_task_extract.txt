@@ -1,0 +1,746 @@
+<timestamp>Friday, Nov 20, 2026, 12:30 AM (UTC+4)</timestamp>
+<user_query>
+# CITYPOINT ERP — PHASE 4.4.2.3
+## PROCUREMENT OPERATIONAL COMPLETION
+### IMPLEMENTATION TASK
+
+## ROLE
+
+Act as a Senior Django ERP Architect, Procurement Systems Engineer, Business Workflow Architect, PostgreSQL Engineer, Application Security Engineer and QA Automation Lead.
+
+**Execute Phase 4.4.2.3 in the existing CityPoint ERP repository.**
+
+This is an IMPLEMENTATION task, not another planning exercise.
+
+Inspect the current implementation, complete the approved procurement operator workflows, add appropriate tests, run regression and produce a comprehensive completion report.
+
+Do not begin Phase 4.4.2.4 or later milestones.
+
+---
+
+# 1. PROJECT CONTEXT
+
+CityPoint ERP is an internal management platform for City Point Baku, a commercial business center.
+
+Technology:
+
+- Django 5
+- PostgreSQL
+- Server-rendered Django templates
+- Department-based ERP
+- Centralized RBAC
+- Shared domain entities
+- Domain events and audit logging
+- In-app notifications
+
+The primary objective is to make the INTERNAL ERP fully usable by CityPoint employees.
+
+Existing ResidentCompany records are real companies.
+
+Do not create fictional resident/pilot companies in operational data.
+
+Resident Portal onboarding is deferred.
+
+---
+
+# 2. CURRENT BASELINE
+
+Previously completed:
+
+- Phase 2 — Centralized RBAC
+- Phase 3 — Department Dashboards
+- Phase 3.5 — Integration Audit
+- Phase 4.1 — Helpdesk ↔ Facility
+- Phase 4.2 — Warehouse ↔ Procurement integration
+- Phase 4.3 — Sales ↔ Property ↔ Lease ↔ Finance
+- Phase 4.3.6–4.3.8 — Security Hardening
+- Phase 4.4.1 — Full Internal ERP Operational Audit
+- Phase 4.4.2.1 — Facility / Finance Completion
+- Phase 4.4.2.2 — Warehouse & Inventory Completion
+
+Latest reported combined regression:
+
+**271 tests passed, 0 failed, 0 skipped.**
+
+Phase 4.4.2.2 completed:
+
+- SKU create/edit/detail operator UI
+- Warehouse stock visibility
+- Stock adjustments with mandatory reason
+- Work Order material issue guards
+- PostgreSQL concurrency checks
+- Low-stock procurement integration
+- Search/filter/pagination
+- Warehouse RBAC and audit
+
+Preserve these behaviors.
+
+---
+
+# 3. ENVIRONMENT SAFETY GATE
+
+Before modifying any code:
+
+1. Verify Docker DEV environment.
+2. Confirm DEBUG=True.
+3. Verify PostgreSQL development database.
+4. Confirm tests run against isolated Django test databases.
+5. Inspect current Git working tree and migration status.
+6. Identify any uncommitted files from earlier phases.
+
+IMPORTANT:
+
+Phase 4.4.2.2 output mentioned a proposed reception migration:
+
+`apps/reception/migrations/0016_alter_visitoraccess_status_and_more.py`
+
+Confirm whether this file actually exists or was only shown by a migration check/dry run.
+
+Do not delete, apply or overwrite existing migration files without approval.
+
+Do not mutate operational data to test workflows.
+
+Do not apply schema migrations automatically.
+
+No AxTrax writes.
+
+---
+
+# 4. PRIMARY OBJECTIVE
+
+Enable authorized CityPoint staff to manage procurement through the ERP UI.
+
+Target workflow:
+
+**Purchase Request → Management/Authorized Approval → Supplier Selection → Purchase Order → Goods Receipt → Warehouse Stock Update → Audit & Reporting**
+
+Also preserve existing:
+
+- Work Order material shortage → PR
+- Low-stock SKU → PR
+- Purchase Approval Limits
+- Management escalation
+- Warehouse receipt integration
+
+Do not create a parallel procurement system.
+
+Reuse existing models, services, workflows, permissions and document infrastructure.
+
+---
+
+# 5. SCOPE A — PROCUREMENT DOMAIN INSPECTION
+
+Inspect the actual implementation of:
+
+- `apps/procurement/models.py`
+- `apps/procurement/services.py`
+- `apps/procurement/admin.py`
+- Procurement views and templates
+- `apps/erp/urls.py`
+- `apps/erp/department_dashboards.py`
+- `apps/accounts/nav.py`
+- `apps/rbac/services.py`
+- `apps/workflows/services.py`
+- `apps/warehouse/services.py`
+- `apps/warehouse/models.py`
+- Related Work Order services
+- Document management services
+- Existing procurement tests
+
+Identify actual:
+
+- PurchaseRequest
+- PurchaseRequestLine
+- Supplier
+- PurchaseOrder
+- PurchaseOrderLine
+- RFQ / quotation models, if present
+- ApprovalRequest
+- PurchaseApprovalLimit
+- Stock receipt integration
+- Status transition services
+
+Do not assume model names, fields or relationships exist without verification.
+
+Produce a concise internal implementation inventory before making changes.
+
+---
+
+# 6. SCOPE B — MANUAL PURCHASE REQUEST CREATION
+
+## Objective
+
+Authorized employees must be able to create a legitimate manual procurement request through ERP.
+
+This is separate from automatic Work Order and low-stock requests.
+
+## Requirements
+
+Implement:
+
+- Manual PR create form
+- PR list/detail
+- Request items and quantities
+- Requested department where supported
+- Business justification
+- Priority if supported
+- Requester attribution
+- Required date if supported
+- Draft/submitted status according to existing domain
+- Validation and feedback
+
+Use existing PurchaseRequest and line models.
+
+Do not create duplicate models.
+
+Manual requests must have source:
+
+`MANUAL`
+
+or the equivalent verified existing source constant.
+
+### Authorization
+
+**CRITICAL RULE: Creating a PR does NOT grant permission to approve it.**
+
+Use existing permissions and actual department scope.
+
+Do not grant FM approval of MANUAL requests.
+
+Preserve:
+
+- WO / LOW_STOCK restricted FM approval
+- Missing PurchaseApprovalLimit fail-closed
+- Over-limit Management escalation
+- Cross-department restrictions
+- Management approval visibility
+
+If the current system cannot express a safe manual PR requester policy, identify the missing permission/policy and choose the most restrictive existing authorized route rather than creating an unrestricted form.
+
+Do not invent a new role.
+
+### Validation
+
+Prevent:
+
+- Empty PR
+- Invalid quantities
+- Unauthorized warehouse/SKU access
+- Duplicate submission
+- Changing approved requests without existing workflow permission
+- Unauthorized source spoofing through POST
+
+Only the server may assign the PR source and authoritative requester.
+
+---
+
+# 7. SCOPE C — SUPPLIER MASTER DATA
+
+## Objective
+
+Authorized procurement staff must be able to manage suppliers without direct Django Admin access.
+
+Inspect the existing Supplier model.
+
+Implement operator-facing:
+
+1. Supplier list
+2. Supplier detail
+3. Supplier create
+4. Supplier edit
+5. Supplier search/filter
+6. Active/inactive handling if supported
+
+Reuse existing fields such as:
+
+- Company/name
+- Contact details
+- Tax identifier if present
+- Address if present
+- Notes if present
+- Status if present
+
+Do not invent fields unsupported by the model.
+
+### Data integrity
+
+- Prevent accidental duplicate suppliers.
+- Follow existing uniqueness constraints.
+- Avoid deleting suppliers referenced by POs.
+- Preserve purchase history.
+- Validate operator inputs.
+- Keep supplier management separate from resident company management.
+
+A Supplier must NOT automatically become a ResidentCompany.
+
+Use the existing authoritative supplier model.
+
+---
+
+# 8. SCOPE D — RFQ / SUPPLIER QUOTATIONS
+
+## Objective
+
+Determine whether the current procurement domain supports RFQs or supplier quotations.
+
+Possible workflow:
+
+PR → Request for Quotation → Supplier Response → Comparison → Supplier Selection → PO.
+
+### First inspect actual models
+
+If RFQ/quotation models and services already exist:
+
+- Expose authorized operator UI.
+- Link RFQs to permitted PRs.
+- Link quotations to existing Suppliers.
+- Provide quotation details and comparison where supported.
+- Preserve source records and approval rules.
+- Add appropriate tests.
+
+If RFQ/quotation structures DO NOT exist:
+
+**Do not fabricate a migration-free RFQ subsystem.**
+
+Instead:
+
+1. Document the missing schema/domain requirements.
+2. Propose the smallest coherent RFQ data model.
+3. Explain relationships and approval implications.
+4. Mark RFQ implementation as DEFERRED / BUSINESS APPROVAL REQUIRED.
+5. Continue all other independent procurement work.
+
+Do not generate or apply migrations without explicit approval.
+
+Do not falsely label procurement RFQ functionality COMPLETE if it is not implemented.
+
+---
+
+# 9. SCOPE E — PURCHASE REQUEST APPROVALS
+
+Preserve and verify the existing approval architecture.
+
+Inspect:
+
+- `assert_can_approve_pr`
+- `actor_within_approval_limit`
+- `_escalate_pr_for_management`
+- `PurchaseApprovalLimit`
+- `ApprovalService`
+- Procurement authorization helpers
+
+Requirements:
+
+- Requesters cannot gain approval rights merely by creating a PR.
+- FM source restrictions remain WO / LOW_STOCK.
+- MANUAL approval cannot bypass Management or authorized approval policies.
+- Missing approval limit must fail closed.
+- Over-limit requests must escalate.
+- Duplicate escalation requests must remain idempotent.
+- Approval status must not be forged through POST.
+- Approval must be tied to the correct PR.
+- Record-level authorization must be enforced.
+- Approval history must remain auditable.
+
+### Unresolved business decision
+
+Existing Facility self-approval of WO/LOW_STOCK requests remains permitted.
+
+Do not silently change this rule.
+
+Document:
+
+**Option A:** Requester cannot approve own PR.
+
+**Option B:** Scoped FM self-approval for WO/LOW_STOCK within configured limit.
+
+No new monetary thresholds.
+
+No new approval policies without CityPoint authorization.
+
+---
+
+# 10. SCOPE F — PURCHASE ORDER OPERATIONS
+
+Inspect existing PO services.
+
+Implement or complete UI for authorized operations:
+
+- PR → PO conversion
+- Supplier selection
+- PO list
+- PO detail
+- PO status visibility
+- PO line items
+- PO approval relationship
+- Receive action/link
+- PO history
+- Related documents where supported
+
+Reuse existing services.
+
+Do not permit unauthorized PR → PO conversion.
+
+Do not allow PO line quantities/prices to bypass approved business constraints.
+
+Where supplier changes can affect financial commitments, preserve the applicable approval rules.
+
+Prevent duplicate PO creation from repeated submissions if the domain requires a single active PO per PR.
+
+If multiple POs per PR are supported, preserve existing semantics instead of imposing a new uniqueness rule.
+
+Do not introduce invoice or Accounts Payable functionality in this milestone.
+
+---
+
+# 11. SCOPE G — GOODS RECEIPT AND WAREHOUSE INTEGRATION
+
+Preserve Phase 4.2 and Phase 4.4.2.2 stock integrity.
+
+Required workflow:
+
+Approved PR → PO → Receipt → StockMovement(RECEIPT) → Updated Stock.
+
+Verify:
+
+- Partial receiving
+- Full receiving
+- Over-receiving prevention
+- Duplicate receiving prevention
+- Stock locking
+- Warehouse/location selection
+- Operator permissions
+- Audit trail
+- Correct PO status transition
+
+Do not create a parallel inventory receipt service.
+
+Use existing `receive_po` and `apply_movement` mechanisms where applicable.
+
+Do not modify SKU stock quantities directly.
+
+If receiving UI already exists and works, reuse it instead of rebuilding it.
+
+---
+
+# 12. SCOPE H — DOCUMENTS & ATTACHMENTS
+
+Inspect current document relationships.
+
+Provide safe access to supported procurement documents:
+
+- Purchase Request supporting documents
+- Supplier quotations if supported
+- Purchase Order documents if supported
+- Delivery notes if supported
+
+Prefer existing Document services and authorization.
+
+If generic attachments are not linked to procurement models safely, document the missing integration rather than introducing an unapproved polymorphic document design.
+
+Never expose confidential supplier or procurement documents to unauthorized roles or Resident Portal users.
+
+Do not duplicate document storage.
+
+---
+
+# 13. SCOPE I — PROCUREMENT OPERATOR UX
+
+Create or improve:
+
+- Procurement dashboard links
+- PR list/detail/create
+- Supplier list/detail/create/edit
+- PO list/detail
+- Approval status labels
+- Procurement filters
+- Search
+- Pagination
+- Empty states
+- Error messages
+- Permission-aware action buttons
+
+Make the daily workflow discoverable through the existing ERP navigation.
+
+Avoid dead links.
+
+Avoid arbitrary list caps.
+
+Prefer existing Django templates and UI components.
+
+Do not introduce React or new dashboard JSON APIs.
+
+---
+
+# 14. SCOPE J — RBAC & SECURITY
+
+Preserve centralized authorization.
+
+Review existing permission codes such as:
+
+- `procurement.view`
+- `procurement.edit`
+- `procurement.approve`
+- `warehouse.view`
+- `warehouse.edit`
+- `work_order.view`
+- `work_order.edit`
+
+Use actual repository codes and policies.
+
+### Important separation
+
+Permission to:
+
+1. Request purchasing
+2. Approve purchasing
+3. Create/issue purchase orders
+4. Receive goods
+
+must not be implicitly interchangeable.
+
+If current permission catalog cannot safely distinguish an action, enforce the existing service-level source/role constraints, and report any remaining separation-of-duties limitation.
+
+Do not grant broad `procurement.approve` to solve UI access.
+
+### Role expectations
+
+**Facility FM:** Authorized WO/LOW_STOCK and permitted manual request operations; not unrestricted MANUAL approval.
+
+**Procurement staff:** Authorized purchasing operations based on existing role/permission architecture.
+
+**Management:** Approval and read-only permissions according to established workflow.
+
+**Service Desk:** Only currently permitted procurement actions.
+
+**Accountant:** No purchasing mutation unless expressly authorized.
+
+**Resident Portal:** No internal procurement access.
+
+**Security/Reception/Sales:** No unauthorized procurement approval or PO mutation.
+
+All POST routes must enforce backend permissions.
+
+---
+
+# 15. SCOPE K — AUDIT, EVENTS & NOTIFICATIONS
+
+Reuse existing:
+
+- Domain events
+- `log_action`
+- Approval notifications
+- Procurement history
+
+Verify audit coverage for:
+
+- PR creation
+- PR submission
+- Approval/rejection
+- Escalation
+- Supplier creation/edit
+- PO creation
+- Receipt
+- Cancellation where supported
+
+Avoid notifications before transaction commit.
+
+Preserve idempotent approvals/receipts.
+
+Do not introduce a new event bus.
+
+The existing process-local event dedupe limitation remains documented.
+
+---
+
+# 16. SCOPE L — TEST REQUIREMENTS
+
+Add focused tests covering:
+
+### Manual PR
+
+1. Authorized manual PR creation.
+2. Correct MANUAL source.
+3. Valid PR lines.
+4. Invalid/empty quantity rejection.
+5. Unauthorized PR creation denied.
+6. Source spoofing blocked.
+7. Duplicate POST behavior.
+8. Manual PR cannot be approved by FM through prohibited path.
+
+### Supplier
+
+9. Supplier create/edit.
+10. Duplicate supplier validation.
+11. Unauthorized supplier mutation denied.
+12. Existing PO history preserved.
+
+### Approval
+
+13. Missing PurchaseApprovalLimit escalation.
+14. Over-limit escalation.
+15. Cross-department restrictions.
+16. Idempotent escalation.
+17. Forged decision rejected.
+18. Management approval workflow preserved.
+
+### PO
+
+19. Authorized PR → PO.
+20. Unauthorized conversion denied.
+21. Duplicate conversion behavior.
+22. Supplier relationship correctness.
+23. PO status transitions.
+24. Existing price/quantity validation.
+
+### Warehouse
+
+25. Partial receipt.
+26. Over-receipt rejection.
+27. Duplicate receipt protection.
+28. Correct stock increase.
+29. Correct warehouse/location association.
+30. No stock mutation on failed receipt.
+
+### Security
+
+31. Management role permissions.
+32. FM source limits.
+33. Finance isolation.
+34. Resident Portal isolation.
+35. Direct POST authorization.
+36. Document access restrictions.
+
+### Regression
+
+Run focused procurement tests and the full combined Phase 2–4.4.2.2 regression suite.
+
+Prior reported baseline:
+
+**271 tests passed, 0 failed, 0 skipped.**
+
+Report the actual combined test count.
+
+Do not claim a test passed unless it actually executed.
+
+Do not remove or weaken security tests.
+
+---
+
+# 17. IMPLEMENTATION CONSTRAINTS
+
+- DEV/test environment only.
+- No production writes.
+- No AxTrax writes.
+- No duplicate ResidentCompany records.
+- No new Role enum values.
+- No automatically applied migrations.
+- No automatic cleanup of historical data.
+- No silent FM self-approval policy changes.
+- No separate purchasing architecture.
+- No accounting/AP subsystem.
+- No React SPA.
+- No new dashboard JSON APIs.
+- No Phase 4.4.2.4 or later milestones.
+
+If a schema migration becomes essential:
+
+1. Document the need.
+2. Propose the minimal schema change.
+3. Assess compatibility with existing records.
+4. Stop only the blocked feature.
+5. Continue independent safe work.
+
+---
+
+# 18. EXECUTION ORDER
+
+1. Verify environment, Git status and migrations.
+2. Inspect existing procurement models/services/views.
+3. Implement manual PR operator UI.
+4. Implement Supplier master UI.
+5. Reuse or complete PO operator workflows.
+6. Evaluate and implement RFQ only if already safely supported.
+7. Complete procurement navigation, filters and status UX.
+8. Integrate existing goods receipt actions.
+9. Verify RBAC and source-specific approvals.
+10. Add targeted tests.
+11. Run full regression.
+12. Produce completion report.
+
+Do not stop after an audit.
+
+---
+
+# 19. REQUIRED COMPLETION REPORT
+
+Provide:
+
+## A. Executive Summary
+Procurement operational readiness.
+
+## B. Manual Purchase Requests
+Create/list/detail, validation and authorization.
+
+## C. Supplier Master
+CRUD and data integrity.
+
+## D. RFQ / Quotations
+Implemented or deferred, with technical rationale.
+
+## E. Purchase Orders
+PR conversion, supplier assignment and status flow.
+
+## F. Goods Receipt
+Warehouse integration and concurrency.
+
+## G. Procurement Approvals
+Source restrictions, limits and Management escalation.
+
+## H. RBAC & Security
+Authorization matrix and negative tests.
+
+## I. Documents & Audit
+Attachment availability and audit traceability.
+
+## J. Navigation & UX
+Routes, menus and operator workflows.
+
+## K. Files Changed
+Exact paths and purpose.
+
+## L. Test Results
+Commands, passed, failed, skipped and database isolation.
+
+## M. Schema & Migrations
+Migration count and any existing drift.
+
+## N. Remaining Gaps
+Required business decisions and later milestones.
+
+## O. Acceptance
+Choose:
+- COMPLETE
+- PARTIAL
+- BLOCKED
+
+Declare COMPLETE only for the scope actually implemented and tested.
+
+---
+
+# FINAL INSTRUCTION
+
+**Execute Phase 4.4.2.3 — Procurement Operational Completion now.**
+
+Implement authorized manual PR creation, Supplier management and existing PO workflows.
+
+Preserve purchasing approvals and Warehouse stock integrity.
+
+Do not introduce unsafe financial or procurement bypasses.
+
+Do not start Phase 4.4.2.4.
+
+Finish with:
+
+**"Phase 4.4.2.3 implementation [COMPLETE/PARTIAL/BLOCKED]. Regression: [actual results]. Deferred items: [summary]."**
+</user_query>

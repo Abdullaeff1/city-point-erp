@@ -48,6 +48,9 @@ class M12FlowAcceptanceTests(TestCase):
         self.company = ResidentCompany.objects.create(
             name="M12 Co", slug="m12-co", portal_active=True, status="active", is_internal=False
         )
+        from apps.finance.tests.rent_ar_fixtures import assign_test_rent_ar
+
+        assign_test_rent_ar(self.company)
         self.party = party_for_company(self.company, ensure=True)
         building = Building.objects.create(code="M12B", name="M12B")
         floor = Floor.objects.create(building=building, code="F1", name="1")

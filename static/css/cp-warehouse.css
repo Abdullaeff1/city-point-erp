@@ -13,28 +13,28 @@
 }
 
 .cp-wh-desk {
-  --wh-hero-from: #203344;
-  --wh-hero-to: #264c50;
-  --wh-hero-muted: #a8cebf;
-  --wh-select-bg: #263f47;
-  --wh-select-border: #7c9394;
+  --wh-hero-from: #1c2437;
+  --wh-hero-to: #353591;
+  --wh-hero-muted: #c6a15b;
+  --wh-select-bg: #242b4a;
+  --wh-select-border: #c6a15b;
   --wh-card-border: #dbe1e2;
   --wh-card-bg: var(--cp-surface, #fff);
   --wh-ink: var(--cp-text, #1c2938);
   --wh-muted: var(--cp-text-muted, #526571);
   --wh-table-head: #61717d;
-  --wh-row-sel: #eef5f2;
-  --wh-name: #234e50;
+  --wh-row-sel: var(--cp-selection-bg, #f4ecd9);
+  --wh-name: #353591;
   --wh-pill-bg: #e5f2eb;
   --wh-pill-fg: #305d48;
   --wh-warn-bg: #fbecd5;
   --wh-warn-fg: #865509;
-  --wh-detail-accent: #749d8d;
-  --wh-big: #234b43;
+  --wh-detail-accent: #353591;
+  --wh-big: #2a2a74;
   --wh-dot-products: #558775;
   --wh-dot-low: #cf9648;
   --wh-dot-incoming: #7895b4;
-  --wh-focus: var(--cp-focus-ring, #328aa2);
+  --wh-focus: var(--cp-focus-ring, rgba(53, 53, 145, 0.42));
   --wh-radius: 14px;
   color: var(--wh-ink);
 }

@@ -200,7 +200,80 @@ def user_notifications(user, *, namespace: str, limit: int | None = 100, company
     return visible_notes
 
 
+def _finance_notification_url(key: str, user) -> str | None:
+    """Finance-portal destinations for notifications an accountant receives.
+
+    Returns ``None`` when ``key`` is not handled here (fall through to the generic
+    branches) and ``""`` when the record has no Finance-local view, so the
+    notification is shown without a link rather than bouncing into another portal.
+    """
+    from apps.accounts.models import Role
+
+    if getattr(user, "role", None) != Role.ACCOUNTANT:
+        return ""
+    if key.startswith("crm.lease_app.submit."):
+        from apps.crm.access import can_review_lease_application, can_view_crm
+        from apps.crm.models import LeaseApplication
+
+        if not (can_view_crm(user) and can_review_lease_application(user)):
+            return ""
+        parts = key.split(".")
+        try:
+            app_id = int(parts[3]) if len(parts) >= 4 else None
+        except (TypeError, ValueError):
+            app_id = None
+        if app_id and LeaseApplication.objects.filter(pk=app_id).exists():
+            return reverse("finance:lease_application_detail", kwargs={"pk": app_id})
+        return reverse("finance:lease_applications") + "?queue=1"
+    if key.startswith("lease.activated."):
+        # Finance has no lease page — the resident card carries the lease terms.
+        from apps.leases.models import Lease
+
+        parts = key.split(".")
+        try:
+            lease_id = int(parts[2]) if len(parts) >= 3 else None
+        except (TypeError, ValueError):
+            lease_id = None
+        lease = (
+            Lease.objects.select_related("party__legacy_resident_company")
+            .filter(pk=lease_id)
+            .first()
+            if lease_id
+            else None
+        )
+        company = getattr(getattr(lease, "party", None), "legacy_resident_company", None)
+        if company is None or company.is_internal or not company.slug:
+            return ""
+        return reverse("finance:resident_detail", kwargs={"slug": company.slug})
+    if key.startswith("approval."):
+        from apps.workflows.models import ApprovalRequest
+
+        parts = key.split(".")
+        approval_id = None
+        if len(parts) >= 3 and parts[1] in {"decided", "requested"}:
+            try:
+                approval_id = int(parts[2])
+            except (TypeError, ValueError):
+                approval_id = None
+        req = ApprovalRequest.objects.filter(pk=approval_id).first() if approval_id else None
+        code = getattr(req, "workflow_code", "") or ""
+        return {
+            "finance.payment": reverse("finance:payments"),
+            "finance.supplier_payment": reverse("finance:payables"),
+            "finance.coa.renumber": reverse("finance:accounts"),
+        }.get(code, "")
+    return None
+
+
 def notification_target_url(note, ticket, user, namespace: str, *, company_ids=None) -> str:
+    if namespace == "finance":
+        key = (getattr(note, "event_key", None) or "").strip()
+        local = _finance_notification_url(key, user)
+        if local is not None:
+            return local
+        if ticket is not None:
+            # Tickets have no Finance-local page; never send the accountant into /erp/.
+            return ""
     if ticket is not None:
         if namespace == "portal":
             company_id = getattr(user, "resident_company_id", None)

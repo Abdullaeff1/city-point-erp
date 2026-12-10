@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views import View
-from django.views.generic import TemplateView
+from django.views.generic import DetailView, ListView, TemplateView
 
 from apps.accounts.mixins import FinancePortalMixin
 from apps.accounting.models import (
@@ -93,6 +93,8 @@ from apps.finance.dashboard import build_dashboard
 from apps.parties.models import Party, PartyStatus
 from apps.procurement.models import POLine
 from apps.core.services import DomainError
+from apps.crm import lease_app_portal
+from apps.crm.models import LeaseApplication
 from apps.erp.views import (
     BuildingEquipmentListView as ErpBuildingEquipmentListView,
 )
@@ -1419,15 +1421,12 @@ class FinanceNotificationsView(FinancePortalMixin, TemplateView):
     template_name = "finance/notifications.html"
 
     def get_context_data(self, **kwargs):
-        from apps.comms.links import notification_target_url, user_notifications
+        from apps.comms.links import user_notifications
 
         ctx = super().get_context_data(**kwargs)
+        # Targets are resolved in the Finance namespace only — a notification without
+        # a Finance-local page is shown unlinked instead of opening /erp/.
         notes = user_notifications(self.request.user, namespace="finance", limit=200)
-        for note in notes:
-            if not note.target_url and note.event_key.startswith("crm."):
-                note.target_url = notification_target_url(
-                    note, note.ticket, self.request.user, "erp"
-                )
         ctx["notifications"] = notes
         return ctx
 
@@ -1455,13 +1454,16 @@ class ResidentsView(FinancePortalMixin, TemplateView):
 
         ctx = super().get_context_data(**kwargs)
         q = (self.request.GET.get("q") or "").strip()
-        rows, matched = build_resident_rows(q=q)
+        former = self.request.GET.get("scope") == "former"
+        rows, matched = build_resident_rows(q=q, former=former)
         ctx.update(
             {
                 "q": q,
                 "rows": rows,
+                "former": former,
                 "resident_count": matched,
-                "resident_total": resident_company_queryset().count(),
+                "resident_total": resident_company_queryset(former=former).count(),
+                "former_total": resident_company_queryset(former=True).count(),
             }
         )
         return ctx
@@ -1608,3 +1610,88 @@ class SubaccountsView(FinancePortalMixin, View):
 
     def post(self, request, *args, **kwargs):
         return redirect("finance:accounts")
+
+# ---------------------------------------------------------------------------
+# Müqavilə müraciətləri — Finance-owned pages over the same LeaseApplication rows
+# ---------------------------------------------------------------------------
+
+LEASE_APP_LIST_NAME = "finance:lease_applications"
+LEASE_APP_DETAIL_NAME = "finance:lease_application_detail"
+
+
+class _LeaseApplicationFinanceAccessMixin(FinancePortalMixin):
+    """Finance shell + the CRM read gate the accountant already had (crm.view)."""
+
+    def dispatch(self, request, *args, **kwargs):
+        from django.core.exceptions import PermissionDenied
+
+        from apps.crm.access import can_review_lease_application, can_view_crm
+
+        if request.user.is_authenticated and request.user.can_access_finance_portal():
+            if not (can_view_crm(request.user) and can_review_lease_application(request.user)):
+                raise PermissionDenied(_("Müqavilə müraciətlərinə baxış icazəniz yoxdur."))
+        return super().dispatch(request, *args, **kwargs)
+
+
+class LeaseApplicationsView(_LeaseApplicationFinanceAccessMixin, ListView):
+    """Same list, filters and columns as the CRM page — rendered in the Finance shell."""
+
+    template_name = "finance/lease_applications.html"
+    context_object_name = "applications"
+    paginate_by = lease_app_portal.LIST_PAGE_SIZE
+
+    def get_queryset(self):
+        return lease_app_portal.lease_application_queryset(self.request.user, self.request.GET)
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        list_url = reverse(LEASE_APP_LIST_NAME)
+        ctx.update(lease_app_portal.lease_application_list_context(self.request, list_url=list_url))
+        ctx["pager_qs"] = lease_app_portal.pager_querystring(self.request)
+        full_path = self.request.get_full_path()
+        for app in ctx["applications"]:
+            app.portal_detail_url = lease_app_portal.detail_url_with_from(
+                reverse(LEASE_APP_DETAIL_NAME, kwargs={"pk": app.pk}), full_path
+            )
+        return ctx
+
+
+class LeaseApplicationDetailView(_LeaseApplicationFinanceAccessMixin, DetailView):
+    """Application detail + accountant review actions; CRM-only actions are refused."""
+
+    model = LeaseApplication
+    template_name = "finance/lease_application_detail.html"
+    context_object_name = "application"
+
+    def _lease_url(self, app) -> str:
+        """Finance has no lease page; the resident card carries the lease terms."""
+        if not app.lease_id:
+            return ""
+        company = getattr(getattr(app.lease, "party", None), "legacy_resident_company", None)
+        if company is None or company.is_internal or not company.slug:
+            return ""
+        return reverse("finance:resident_detail", kwargs={"slug": company.slug})
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        app = self.object
+        # Finance never renders the sales form (mutate_ui=False), whatever the role flags.
+        ctx.update(lease_app_portal.detail_context(self.request.user, app, mutate_ui=False))
+        ctx["offer_url"] = ""  # CRM offer pages are CRM-shell only — no Finance-local view
+        ctx["lease_url"] = self._lease_url(app)
+        ctx["list_url"] = lease_app_portal.safe_return_to_list(
+            self.request, reverse(LEASE_APP_LIST_NAME)
+        )
+        return ctx
+
+    def post(self, request, *args, **kwargs):
+        app = self.get_object()
+        app = lease_app_portal.apply_lease_application_action(
+            request, app, allowed_actions=lease_app_portal.REVIEW_ACTIONS
+        )
+        url = reverse(LEASE_APP_DETAIL_NAME, kwargs={"pk": app.pk})
+        list_path = reverse(LEASE_APP_LIST_NAME)
+        back = lease_app_portal.safe_return_to_list(request, list_path)
+        if back != list_path:
+            url = lease_app_portal.detail_url_with_from(url, back)
+        return redirect(url)

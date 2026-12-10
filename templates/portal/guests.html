@@ -48,18 +48,31 @@
 </div>
 
 <div class="cp-card" style="padding:8px 0;">
+  {% if focus_visit %}
+  <p class="cp-meta" style="padding:8px 12px 0;" data-focus-visit="{{ focus_visit.pk }}">
+    {% if focus_visit_resolved %}
+      {% blocktranslate with name=focus_visit.guest.display_name %}Xəbərdarlıq bağlanmış ziyarətə aiddir: {{ name }}{% endblocktranslate %}
+    {% else %}
+      {% blocktranslate with name=focus_visit.guest.display_name %}Xəbərdarlıq bu ziyarətə aiddir: {{ name }}{% endblocktranslate %}
+    {% endif %}
+  </p>
+  {% elif focus_visit_missing %}
+  <p class="cp-meta" style="padding:8px 12px 0;">{% translate "Bu xəbərdarlıqdakı ziyarət tapılmadı." %}</p>
+  {% endif %}
   <table class="cp-table">
     <thead><tr><th>{% translate "Qonaq" %}</th>{% if show_company_column %}<th>{% translate "Şirkət" %}</th>{% endif %}<th>{% translate "Host" %}</th><th>{% translate "Tip" %}</th><th>{% translate "Mərtəbə" %}</th><th>{% translate "Giriş" %}</th><th>{% translate "Çıxış" %}</th><th>{% translate "Status" %}</th><th></th></tr></thead>
     <tbody>
       {% for v in visits %}
-      <tr>
+      <tr class="{% if focus_visit_id == v.pk %}is-alert-focus{% endif %}" id="visit-row-{{ v.pk }}">
         <td>{{ v.guest.display_name }}</td>
         {% if show_company_column %}<td>{{ v.company.name }}</td>{% endif %}
         <td>{{ v.host.full_name|default:"—" }}</td>
         <td>{{ v.visit_type.name|default:"—" }}</td>
         <td>{% if v.space %}{{ v.floor.code }} / {{ v.space.short_label }}{% elif v.location_note %}{{ v.location_note }}{% else %}{{ v.floor.code|default:"—" }}{% endif %}</td>
         <td>{{ v.check_in_at|date:"SHORT_DATETIME_FORMAT"|default:"—" }}</td>
-        <td>{{ v.check_out_at|date:"SHORT_DATETIME_FORMAT"|default:"—" }}</td>
+        <td>
+          {% include "partials/guest_checkout_times.html" with v=v time_format="SHORT_DATETIME_FORMAT" %}
+        </td>
         <td>
           {% include "partials/status_badge.html" with value=v.status label=v.get_status_display %}
           {% if v.portal_checkout_overdue %}

@@ -25,7 +25,7 @@
   <button class="cp-btn" type="submit">{% translate "Tətbiq et" %}</button>
   <a class="cp-btn-ghost" href="{% url 'erp:reports_export' %}?{{ filter_qs }}">{% translate "Excel" %}</a>
   <a class="cp-btn-ghost" href="{% url 'erp:sla_report' %}">{% translate "SLA ətraflı" %}</a>
-  <a class="cp-btn-ghost" href="{% url 'erp:crm_reports' %}">{% translate "CRM ətraflı" %}</a>
+  {% if nav_crm %}<a class="cp-btn-ghost" href="{% url 'erp:crm_reports' %}">{% translate "CRM ətraflı" %}</a>{% endif %}
   <a class="cp-btn-ghost" href="{% url 'erp:ar_aging' %}">{% translate "AR aging" %}</a>
 </form>
 <p class="cp-meta mb-3">{% translate "As-of = Son tarix (Asia/Baku). GL AR posted JE entry_date üzrə; «həmin gün bilirdik» üçün Snapshot." %}</p>

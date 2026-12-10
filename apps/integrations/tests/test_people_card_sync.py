@@ -2,6 +2,7 @@
 
 from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
+from django.utils import timezone
 
 from apps.integrations.axtrax_people_sync import (
     AXTRAX_SYSTEM,
@@ -15,6 +16,9 @@ from apps.residents.models import ResidentCompany, ResidentEmployee
 def _payload(rows, access_groups=None):
     return {
         "source": "test",
+        "exported_at": timezone.now().isoformat(),
+        "complete": True,
+        "expected_employee_count": len({row["employee_id"] for row in rows}),
         "row_count": len(rows),
         "access_groups": access_groups or [],
         "rows": rows,

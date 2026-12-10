@@ -17,9 +17,9 @@
   {% if service_charge_excluded %}· {% translate "SERVICE_CHARGE daxil deyil" %}{% endif %}
 </p>
 
-{% if void_without_timestamp_limitation %}
+{% if void_without_timestamp_limitation or void_without_prior_status %}
 <p class="cp-card p-card-sm mb-3" style="border-left:3px solid #b45309;">
-  {% translate "Məhdudiyyət: bəzi ləğv olunmuş fakturalarda voided_at yoxdur — əvvəlki ayların yenidən qurulması tam olmaya bilər." %}
+  {% translate "Bəzi köhnə fakturaların ləğv tarixi və ya əvvəlki statusu saxlanmayıb. Bu fakturalar üzrə keçmiş ayların qalığı təxmini ola bilər." %}
 </p>
 {% endif %}
 

@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>City Point — 2-ci mərtəbə · Ventilyasiya (preview)</title>
+  <style>
+    :root {
+      --ink: #1a1a1a;
+      --muted: #5c5c5c;
+      --focus: #0b6bcb;
+      --bg: #f3f3f1;
+      --panel: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg); color: var(--ink);
+    }
+    body { display: flex; flex-direction: column; }
+    header {
+      display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: center;
+      justify-content: space-between;
+      padding: .65rem 1rem; background: var(--panel);
+      border-bottom: 1px solid #ddd;
+    }
+    header h1 { font-size: 1rem; margin: 0; font-weight: 650; }
+    header .meta { font-size: .8rem; color: var(--muted); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .toolbar button {
+      appearance: none; border: 1px solid #ccc; background: #fff;
+      padding: .35rem .7rem; border-radius: 6px; cursor: pointer; font-size: .85rem;
+    }
+    .toolbar button:hover, .toolbar button:focus-visible {
+      border-color: var(--focus); outline: 2px solid color-mix(in srgb, var(--focus) 35%, transparent);
+    }
+    #stage-wrap {
+      position: relative; flex: 1; min-height: 0; overflow: hidden;
+      background: #e8e8e4;
+      touch-action: none;
+    }
+    #stage {
+      position: absolute; left: 0; top: 0;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+    #stage img.base {
+      display: block; max-width: none; user-select: none;
+      -webkit-user-drag: none;
+      box-shadow: 0 8px 28px rgba(0,0,0,.12);
+      background: #fff;
+    }
+    .device {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 44px; height: 44px;
+      margin: 0; padding: 0;
+      border: 0; background: transparent;
+      color: var(--ink);
+      font: 700 13px/1 "Segoe UI", system-ui, sans-serif;
+      letter-spacing: -0.02em;
+      cursor: pointer;
+      display: grid; place-items: center;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .device span {
+      pointer-events: none;
+      padding: 1px 2px;
+      border-radius: 3px;
+      text-shadow: 0 0 3px #fff, 0 0 6px #fff, 1px 0 0 #fff, -1px 0 0 #fff, 0 1px 0 #fff, 0 -1px 0 #fff;
+    }
+    .device:hover span,
+    .device:focus-visible span {
+      color: var(--focus);
+      outline: 2px solid var(--focus);
+      outline-offset: 3px;
+      background: rgba(255,255,255,.85);
+    }
+    .device.uncertain span::after {
+      content: "?";
+      font-size: 9px;
+      vertical-align: super;
+      color: #a15c00;
+    }
+    #detail {
+      display: none; position: absolute; inset: 0;
+      background: rgba(20,20,20,.45);
+      align-items: center; justify-content: center; padding: 1rem;
+      z-index: 5;
+    }
+    #detail.open { display: flex; }
+    #detail .card {
+      background: #fff; border-radius: 12px; padding: 1.25rem 1.4rem;
+      max-width: 420px; width: min(92vw, 420px);
+      box-shadow: 0 16px 48px rgba(0,0,0,.25);
+    }
+    #detail h2 { margin: 0 0 .4rem; font-size: 1.15rem; }
+    #detail p { margin: 0 0 1rem; color: var(--muted); font-size: .92rem; }
+    #detail button {
+      appearance: none; border: 0; background: var(--ink); color: #fff;
+      padding: .55rem 1rem; border-radius: 8px; cursor: pointer; font-size: .9rem;
+    }
+    #hint {
+      position: absolute; left: 12px; bottom: 12px; z-index: 2;
+      background: rgba(255,255,255,.92); border: 1px solid #ddd;
+      border-radius: 8px; padding: .45rem .65rem; font-size: .75rem; color: var(--muted);
+      max-width: min(90vw, 340px);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>2-ci mərtəbə · Ventilyasiya planı</h1>
+      <div class="meta" id="counts">Yüklənir…</div>
+    </div>
+    <div class="toolbar">
+      <button type="button" id="btn-fit" title="Plana sığdır">Plana sığdır</button>
+      <button type="button" id="btn-zoom-in" title="Yaxınlaşdır">+</button>
+      <button type="button" id="btn-zoom-out" title="Uzaqlaşdır">−</button>
+      <button type="button" id="btn-reset" title="Sıfırla">Sıfırla</button>
+    </div>
+  </header>
+
+  <div id="stage-wrap" aria-label="Mərtəbə planı">
+    <div id="stage">
+      <img class="base" id="base" alt="2-ci mərtəbə təmiz plan" draggable="false" src="./base.png" />
+    </div>
+    <div id="hint">Sürükləyərək gəzin · diyircəklə zoom · nömrəyə klik / Enter</div>
+  </div>
+
+  <div id="detail" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <div class="card">
+      <h2 id="detail-title">Fankoil</h2>
+      <p id="detail-body"></p>
+      <button type="button" id="detail-close">Plana qayıt</button>
+    </div>
+  </div>
+
+  <script>
+    const wrap = document.getElementById("stage-wrap");
+    const stage = document.getElementById("stage");
+    const baseImg = document.getElementById("base");
+    const detail = document.getElementById("detail");
+    const detailTitle = document.getElementById("detail-title");
+    const detailBody = document.getElementById("detail-body");
+    const countsEl = document.getElementById("counts");
+
+    let meta = null;
+    let scale = 1, tx = 0, ty = 0;
+    let viewBeforeDetail = null;
+    let dragging = false, px = 0, py = 0;
+
+    function applyTransform() {
+      stage.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+    }
+
+    function fitPlan() {
+      if (!meta) return;
+      const pad = 24;
+      const bw = meta.base.width, bh = meta.base.height;
+      const sw = wrap.clientWidth - pad * 2;
+      const sh = wrap.clientHeight - pad * 2;
+      scale = Math.min(sw / bw, sh / bh);
+      tx = (wrap.clientWidth - bw * scale) / 2;
+      ty = (wrap.clientHeight - bh * scale) / 2;
+      applyTransform();
+    }
+
+    function zoomAt(factor, cx, cy) {
+      const rect = wrap.getBoundingClientRect();
+      const x = (cx ?? rect.left + rect.width / 2) - rect.left;
+      const y = (cy ?? rect.top + rect.height / 2) - rect.top;
+      const wx = (x - tx) / scale;
+      const wy = (y - ty) / scale;
+      const next = Math.min(6, Math.max(0.15, scale * factor));
+      tx = x - wx * next;
+      ty = y - wy * next;
+      scale = next;
+      applyTransform();
+    }
+
+    function openDevice(dev) {
+      viewBeforeDetail = { scale, tx, ty };
+      detailTitle.textContent = `Fankoil ${dev.id} · 2-ci mərtəbə`;
+      const bits = [
+        `Bölmə: ${dev.section === "left" ? "sol" : dev.section === "centre" ? "mərkəz" : "sağ"}`,
+        `Mənbə: ${dev.source}`,
+      ];
+      if (dev.label_as) bits.push(`Orijinal etiket: ${dev.label_as}`);
+      if (dev.uncertain) bits.push("Qeyd: bu etiket sahib təsdiqi gözləyir");
+      detailBody.textContent = bits.join(" · ");
+      detail.classList.add("open");
+      document.getElementById("detail-close").focus();
+    }
+
+    function closeDetail() {
+      detail.classList.remove("open");
+      if (viewBeforeDetail) {
+        scale = viewBeforeDetail.scale;
+        tx = viewBeforeDetail.tx;
+        ty = viewBeforeDetail.ty;
+        applyTransform();
+      }
+    }
+
+    function placeDevices(devices) {
+      for (const d of devices) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "device" + (d.uncertain ? " uncertain" : "");
+        btn.style.left = d.x + "px";
+        btn.style.top = d.y + "px";
+        btn.dataset.id = d.id;
+        btn.setAttribute("aria-label", `Fankoil ${d.id}`);
+        btn.innerHTML = `<span>${d.id}</span>`;
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openDevice(d);
+        });
+        stage.appendChild(btn);
+      }
+    }
+
+    async function boot() {
+      const res = await fetch("./devices.json", { cache: "no-store" });
+      meta = await res.json();
+      const c = meta.counts;
+      countsEl.textContent =
+        `Sol ${c.left} · Mərkəz ${c.centre} · Sağ ${c.right} · ` +
+        `Cəmi marker ${c.total_markers} · Unikal ID ${c.unique_ids}`;
+      baseImg.src = "./" + meta.base.file;
+      await baseImg.decode();
+      placeDevices(meta.devices);
+      fitPlan();
+    }
+
+    wrap.addEventListener("pointerdown", (e) => {
+      if (e.target.closest(".device") || detail.classList.contains("open")) return;
+      dragging = true;
+      px = e.clientX; py = e.clientY;
+      wrap.setPointerCapture(e.pointerId);
+    });
+    wrap.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      tx += e.clientX - px;
+      ty += e.clientY - py;
+      px = e.clientX; py = e.clientY;
+      applyTransform();
+    });
+    wrap.addEventListener("pointerup", () => { dragging = false; });
+    wrap.addEventListener("pointercancel", () => { dragging = false; });
+    wrap.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX, e.clientY);
+    }, { passive: false });
+
+    document.getElementById("btn-fit").onclick = fitPlan;
+    document.getElementById("btn-zoom-in").onclick = () => zoomAt(1.2);
+    document.getElementById("btn-zoom-out").onclick = () => zoomAt(1 / 1.2);
+    document.getElementById("btn-reset").onclick = fitPlan;
+    document.getElementById("detail-close").onclick = closeDetail;
+    detail.addEventListener("click", (e) => { if (e.target === detail) closeDetail(); });
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && detail.classList.contains("open")) closeDetail();
+    });
+    window.addEventListener("resize", () => {
+      if (!dragging) fitPlan();
+    });
+
+    boot().catch((err) => {
+      countsEl.textContent = "Yükləmə xətası: " + err.message;
+    });
+  </script>
+</body>
+</html>

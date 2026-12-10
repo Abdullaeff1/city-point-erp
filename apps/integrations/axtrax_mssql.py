@@ -256,13 +256,71 @@ def fetch_people_payload() -> dict:
                     "card_status": None if cs is None else int(cs),
                 }
             )
+        # Tamlıq yoxlaması: eyni bağlantıda işçi sayı ilə oxunan sətirlər müqayisə olunur.
+        cur.execute(EMPLOYEE_COUNT_SQL)
+        count_row = cur.fetchone() or {}
+        expected = count_row.get("n") if isinstance(count_row, dict) else count_row[0]
+        expected = None if expected is None else int(expected)
+        departments, hierarchy_column = _fetch_departments(cur)
+        distinct_rows = len({r["employee_id"] for r in rows})
         return {
             "source": "AxTraxNG",
             "database": mssql_settings()["database"],
             "exported_at": datetime.now().isoformat(),
             "row_count": len(rows),
+            "expected_employee_count": expected,
+            "complete": expected is not None and expected == distinct_rows == len(rows),
+            "departments": departments,
+            "hierarchy_column": hierarchy_column,
             "access_groups": groups,
             "rows": rows,
         }
     finally:
         conn.close()
+
+
+EMPLOYEE_COUNT_SQL = """
+SELECT COUNT(*) AS n
+FROM tblEmployees e
+INNER JOIN tblDepartment d ON d.IdDepartment = e.IdDepartment
+WHERE e.iEmployeeNum IS NOT NULL
+"""
+
+# tblDepartment-də ata-alt əlaqə sütunu sənədləşməyib; yalnız sxem metadatasından axtarılır.
+_PARENT_COLUMN_SQL = """
+SELECT COLUMN_NAME AS name
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE TABLE_NAME = 'tblDepartment'
+  AND (COLUMN_NAME LIKE '%Parent%' OR COLUMN_NAME LIKE '%Father%' OR COLUMN_NAME LIKE '%Owner%')
+ORDER BY ORDINAL_POSITION
+"""
+
+
+def _fetch_departments(cur) -> tuple[list[dict], str | None]:
+    """Bütün departamentlər (işçisizlər də) + varsa ata sütunu. Yalnız SELECT."""
+    parent_col = None
+    cur.execute(_PARENT_COLUMN_SQL)
+    for raw in cur.fetchall() or []:
+        name = str(raw.get("name") or "")
+        if name.replace("_", "").isalnum():  # SQL-ə yalnız təhlükəsiz identifikator qoyulur
+            parent_col = name
+            break
+    select_parent = f", d.[{parent_col}] AS parent_id" if parent_col else ""
+    cur.execute(
+        "SELECT d.IdDepartment AS id, LTRIM(RTRIM(d.tDescDepartment)) AS name"
+        f"{select_parent} FROM tblDepartment d ORDER BY d.IdDepartment"
+    )
+    departments = []
+    for raw in cur.fetchall() or []:
+        try:
+            parent = int(raw.get("parent_id")) if parent_col else None
+        except (TypeError, ValueError):
+            parent = None
+        departments.append(
+            {
+                "id": int(raw["id"]),
+                "name": str(raw.get("name") or ""),
+                "parent_id": parent or None,
+            }
+        )
+    return departments, parent_col

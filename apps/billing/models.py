@@ -97,6 +97,7 @@ class Invoice(models.Model):
     notes = models.TextField(blank=True)
     # When set, earlier periods before this date still keep issued charges/receipts
     voided_at = models.DateTimeField(null=True, blank=True)
+    voided_from_status = models.CharField(max_length=16, choices=InvoiceStatus.choices, blank=True, default="")
 
     class Meta:
         ordering = ["-issue_date", "-id"]

@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anbar prototipi · Təchizat rəisi · City Point</title>
+<style>
+  :root {
+    --cp-primary: #123B68;
+    --cp-primary-dark: #0C2745;
+    --cp-primary-soft: #EAF2F8;
+    --cp-bg: #F5F6F7;
+    --cp-surface: #FFFFFF;
+    --cp-text: #172B3A;
+    --cp-muted: #6B7C8F;
+    --cp-border: #DDE5EC;
+    --cp-ok: #166534;
+    --cp-ok-bg: #DCFCE7;
+    --cp-warn: #92400E;
+    --cp-warn-bg: #FEF3C7;
+    --cp-risk: #991B1B;
+    --cp-risk-bg: #FEE2E2;
+    --cp-focus: #2563EB;
+    --radius: 10px;
+    --font: "Noto Sans", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font); background: var(--cp-bg); color: var(--cp-text); }
+  a { color: var(--cp-primary); font-weight: 600; text-decoration: none; }
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 3px solid var(--cp-focus); outline-offset: 2px;
+  }
+  .proto-banner {
+    background: #FFF7ED; border-bottom: 1px solid #FDBA74; color: #9A3412;
+    padding: 10px 16px; font-size: 13px; line-height: 1.45;
+  }
+  .shell { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+  .side {
+    background: var(--cp-primary-dark); color: #E8EEF5; padding: 18px 14px;
+  }
+  .side .brand { font-weight: 700; letter-spacing: .02em; margin-bottom: 4px; }
+  .side .role { font-size: 12px; color: #9FB3C8; margin-bottom: 18px; }
+  .side nav a {
+    display: block; color: #D7E3F0; padding: 9px 10px; border-radius: 8px; margin-bottom: 4px; font-weight: 500;
+  }
+  .side nav a:hover, .side nav a.is-active { background: rgba(255,255,255,.1); color: #fff; }
+  .main { padding: 18px 20px 48px; }
+  .topbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  h1 { margin: 0; font-size: 1.55rem; color: var(--cp-primary-dark); letter-spacing: -.02em; }
+  .job { color: var(--cp-muted); font-size: 14px; margin: 4px 0 0; }
+  .card {
+    background: var(--cp-surface); border: 1px solid var(--cp-border); border-radius: var(--radius);
+    padding: 14px 16px; margin-bottom: 14px;
+  }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+  label span { display: block; font-size: 12px; color: var(--cp-muted); margin-bottom: 4px; font-weight: 500; }
+  .input, select, input[type="search"] {
+    border: 1px solid var(--cp-border); border-radius: 8px; padding: 8px 10px; min-width: 0; width: 100%;
+    font: inherit; background: #fff;
+  }
+  .btn {
+    appearance: none; border: 0; border-radius: 8px; padding: 9px 14px; font: inherit; font-weight: 600;
+    background: var(--cp-primary); color: #fff; cursor: pointer;
+  }
+  .btn:hover { background: var(--cp-primary-dark); }
+  .btn-ghost {
+    appearance: none; border: 1px solid var(--cp-border); border-radius: 8px; padding: 8px 12px;
+    background: #fff; color: var(--cp-primary-dark); font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--cp-border);
+    border-radius: 999px; padding: 5px 11px; font-size: 13px; background: #fff; color: var(--cp-text);
+    cursor: pointer; font-weight: 600;
+  }
+  .chip.is-on { background: var(--cp-primary-soft); border-color: #B7CDE0; color: var(--cp-primary-dark); }
+  .chip .n { font-variant-numeric: tabular-nums; color: var(--cp-muted); }
+  .chip.risk.is-on { background: var(--cp-risk-bg); border-color: #FECACA; color: var(--cp-risk); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--cp-border); vertical-align: top; }
+  th { font-size: 12px; color: var(--cp-muted); font-weight: 600; }
+  .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .avail { font-weight: 700; color: var(--cp-primary-dark); }
+  .badge {
+    display: inline-block; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 700;
+  }
+  .badge-ok { background: var(--cp-ok-bg); color: var(--cp-ok); }
+  .badge-warn { background: var(--cp-warn-bg); color: var(--cp-warn); }
+  .badge-risk { background: var(--cp-risk-bg); color: var(--cp-risk); }
+  .badge-muted { background: #EEF2F6; color: #475569; }
+  .row-low { background: rgba(153, 27, 27, 0.04); }
+  .section { font-size: 1.05rem; font-weight: 700; color: var(--cp-primary-dark); margin: 0 0 10px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .muted { color: var(--cp-muted); font-size: 13px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .view { display: none; }
+  .view.is-on { display: block; }
+  .mobile-nav { display: none; gap: 8px; overflow-x: auto; padding-bottom: 8px; }
+  .kpi-line { display: flex; flex-wrap: wrap; gap: 12px 18px; margin: 8px 0 0; font-size: 14px; }
+  .kpi-line strong { font-variant-numeric: tabular-nums; }
+  .empty {
+    border: 1px dashed var(--cp-border); border-radius: var(--radius); padding: 28px 16px; text-align: center;
+    background: #FAFBFC; color: var(--cp-muted);
+  }
+  .device-toggle { display: flex; gap: 6px; }
+  .frame-mobile .shell { grid-template-columns: 1fr; max-width: 430px; margin: 0 auto; border: 1px solid var(--cp-border); }
+  .frame-mobile .side { display: none; }
+  .frame-mobile .mobile-nav { display: flex; }
+  .frame-mobile .grid-2 { grid-template-columns: 1fr; }
+  @media (max-width: 860px) {
+    .shell { grid-template-columns: 1fr; }
+    .side { display: none; }
+    .mobile-nav { display: flex; }
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="proto-banner">
+  <strong>Dizayn təklifi</strong> — kliklənən prototip. Sintetik məlumat.
+  Operator bazası (<code>:3001</code>) dəyişdirilməyib. Aktiv şablonlar dəyişməyib.
+  · <a href="preview-procurement.html">Satınalma prototipinə keç</a>
+  · <a href="REVIEW-az.md">AZ hesabat</a>
+</div>
+
+<div id="app" class="shell">
+  <aside class="side">
+    <div class="brand">CITY POINT</div>
+    <div class="role">Təchizat rəisi · Anbar</div>
+    <nav>
+      <a href="#list" data-nav>Anbar qalıqları</a>
+      <a href="#sku" data-nav>SKU: Tualet kağızı</a>
+      <a href="#issue" data-nav>Material çıxışı</a>
+      <a href="#movements" data-nav>Hərəkətlər</a>
+      <a href="#stocktake" data-nav>İnventar sayımı</a>
+      <a href="#create" data-nav>Yeni məhsul</a>
+      <a href="#empty" data-nav>Boş vəziyyət</a>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h1 id="page-title">Anbar qalıqları</h1>
+        <p class="job" id="page-job">Sual: bu anbardan neçə vahid verə bilərəm?</p>
+      </div>
+      <div class="device-toggle">
+        <button type="button" class="btn-ghost" id="btn-desktop">Masaüstü</button>
+        <button type="button" class="btn-ghost" id="btn-mobile">Mobil</button>
+      </div>
+    </div>
+
+    <div class="mobile-nav" aria-label="Mobil naviqasiya">
+      <a class="chip" href="#list">Qalıqlar</a>
+      <a class="chip" href="#sku">SKU</a>
+      <a class="chip" href="#issue">Çıxış</a>
+      <a class="chip" href="#movements">Hərəkət</a>
+      <a class="chip" href="#stocktake">Sayım</a>
+      <a class="chip" href="#create">Yarat</a>
+      <a class="chip" href="#empty">Boş</a>
+    </div>
+
+    <!-- LIST -->
+    <section class="view is-on" id="view-list">
+      <div class="card">
+        <form class="toolbar" onsubmit="return false;">
+          <label style="flex:2;min-width:160px;">
+            <span>Axtarış</span>
+            <input class="input" type="search" id="q" placeholder="SKU / ad / anbar…">
+          </label>
+          <label style="flex:1;min-width:140px;">
+            <span>Anbar</span>
+            <select id="wh-filter">
+              <option value="">Hamısı</option>
+              <option value="CLN">Təmizlik anbarı</option>
+              <option value="REP">Təmir anbarı</option>
+            </select>
+          </label>
+          <button class="btn" type="button" id="btn-apply">Tətbiq et</button>
+          <a class="btn-ghost" href="#create">Yeni məhsul</a>
+          <a class="btn-ghost" href="#stocktake">İnventar sayımı</a>
+        </form>
+        <div class="chips" role="group" aria-label="Sürətli filtrlər">
+          <button type="button" class="chip is-on" data-filter="all">Hamısı <span class="n">5</span></button>
+          <button type="button" class="chip risk" data-filter="low" id="chip-low">Aşağı stok <span class="n">2</span></button>
+          <button type="button" class="chip" data-filter="zero">Sıfır qalıq <span class="n">1</span></button>
+          <button type="button" class="chip" data-filter="issue">Açıq çıxış <span class="n">1</span></button>
+        </div>
+        <p class="muted" style="margin:10px 0 0;">Aşağı stok sayı filtr ilə eyni qaydada hesablanır — kliklə dəqiq sətirləri açır.</p>
+      </div>
+
+      <div class="card" id="issue-banner" hidden>
+        <div class="section">Açıq material çıxışı</div>
+        <p class="muted">WO-1042 · Təmizlik anbarı · 4 qutu tualet kağızı tələb olunur.</p>
+        <a class="btn" href="#issue">Çıxışı təsdiqlə</a>
+      </div>
+
+      <div class="card">
+        <div class="section">İstifadəyə açıq qalıq</div>
+        <table>
+          <thead>
+            <tr>
+              <th>Məhsul</th>
+              <th>Anbar</th>
+              <th>Fiziki</th>
+              <th>Rezerv</th>
+              <th>İstifadəyə açıq</th>
+              <th>Minimum</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="stock-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SKU DETAIL -->
+    <section class="view" id="view-sku">
+      <div class="card">
+        <p class="muted"><a href="#list">← Anbar</a> · SKU-TP-50</p>
+        <h2 class="section" style="font-size:1.25rem;">Tualet kağızı (50 ədədlik qutu)</h2>
+        <p class="muted">Uçot vahidi: <strong>qutu</strong> · İki anbarda saxlanılır, həddlər ayrıdır.</p>
+        <div class="kpi-line">
+          <span>Ümumi fiziki: <strong>42 qutu</strong></span>
+          <span>Ümumi rezerv: <strong>4 qutu</strong></span>
+          <span>Ümumi açıq: <strong class="avail">38 qutu</strong></span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="section">Anbar üzrə qalıq</div>
+        <table>
+          <thead>
+            <tr>
+              <th>Anbar</th>
+              <th>Fiziki qalıq</th>
+              <th>Rezerv</th>
+              <th>İstifadəyə açıq</th>
+              <th>Minimum</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="row-low">
+              <td>Təmizlik anbarı <span class="muted">(CLN)</span></td>
+              <td class="num">12 qutu</td>
+              <td class="num">4 qutu</td>
+              <td class="num avail">8 qutu</td>
+              <td class="num">10 qutu</td>
+              <td><span class="badge badge-risk">Az qalıq</span></td>
+            </tr>
+            <tr>
+              <td>Təmir anbarı <span class="muted">(REP)</span></td>
+              <td class="num">30 qutu</td>
+              <td class="num">0 qutu</td>
+              <td class="num avail">30 qutu</td>
+              <td class="num">5 qutu</td>
+              <td><span class="badge badge-ok">Normal</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="muted" style="margin-top:10px;">Növbəti əməliyyat: Təmizlik anbarından yalnız <strong>8 qutu</strong> verilə bilər (12 − 4 rezerv).</p>
+        <div class="actions" style="margin-top:12px;">
+          <a class="btn" href="#issue">Bu anbardan çıxış</a>
+          <a class="btn-ghost" href="#movements">Hərəkətlərə bax</a>
+          <a class="btn-ghost" href="preview-procurement.html#queue">Satınalma aç</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ISSUE -->
+    <section class="view" id="view-issue">
+      <div class="card">
+        <p class="muted"><a href="#list">← Anbar</a></p>
+        <div class="section">Material çıxışını təsdiqlə</div>
+        <p class="muted">ÇIX-1007 · <a href="#">WO-1042</a> · Təmizlik anbarı</p>
+        <table>
+          <thead>
+            <tr><th>Məhsul</th><th>Tələb</th><th>İstifadəyə açıq</th><th>Faktiki veriləcək</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><a href="#sku">Tualet kağızı</a></td>
+              <td class="num">4 qutu</td>
+              <td class="num avail">8 qutu</td>
+              <td><input class="input" style="max-width:7rem;" value="4" inputmode="decimal" aria-label="Faktiki miqdar"></td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="muted" style="margin-top:8px;">Faktiki miqdar tələbdən az ola bilər; açıq qalıqdan çox ola bilməz.</p>
+        <div class="actions" style="margin-top:12px;">
+          <button type="button" class="btn" id="btn-confirm-issue">Çıxışı təsdiqlə</button>
+          <a class="btn-ghost" href="#list">Geriyə</a>
+        </div>
+        <p class="muted" id="issue-msg" hidden style="margin-top:10px;color:var(--cp-ok);">Prototip: təsdiq simulyasiya olundu (yazma yoxdur).</p>
+      </div>
+    </section>
+
+    <!-- MOVEMENTS -->
+    <section class="view" id="view-movements">
+      <div class="card">
+        <p class="muted"><a href="#list">← Anbar</a></p>
+        <div class="section">Son hərəkətlər</div>
+        <table>
+          <thead><tr><th>Tarix</th><th>Məhsul</th><th>Anbar</th><th>Tip</th><th>Miqdar</th><th>İstinad</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>01.12.2026</td>
+              <td><a href="#sku">SKU-TP-50</a></td>
+              <td>CLN</td>
+              <td>Qəbul</td>
+              <td class="num">+12 qutu</td>
+              <td><a href="preview-procurement.html#receive">PO-1002</a></td>
+            </tr>
+            <tr>
+              <td>30.11.2026</td>
+              <td><a href="#sku">SKU-TP-50</a></td>
+              <td>CLN</td>
+              <td>Rezerv</td>
+              <td class="num">4 qutu</td>
+              <td>WO-1042</td>
+            </tr>
+            <tr>
+              <td>28.11.2026</td>
+              <td><a href="#sku">SKU-TP-50</a></td>
+              <td>REP</td>
+              <td>Qəbul</td>
+              <td class="num">+30 qutu</td>
+              <td><a href="preview-procurement.html#receive">PO-1001</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- STOCKTAKE -->
+    <section class="view" id="view-stocktake">
+      <div class="card">
+        <p class="muted"><a href="#list">← Anbar</a></p>
+        <div class="section">İnventar sayımına başla</div>
+        <p class="muted">Sayım anbar üzrə açılır; fərqlər düzəlişə çevrilməzdən əvvəl təsdiq tələb edir (mövcud backend).</p>
+        <label><span>Anbar</span>
+          <select class="input" style="max-width:280px;">
+            <option>Təmizlik anbarı (CLN)</option>
+            <option>Təmir anbarı (REP)</option>
+          </select>
+        </label>
+        <div class="actions" style="margin-top:12px;">
+          <button type="button" class="btn">Sayımı aç</button>
+          <a class="btn-ghost" href="#list">Ləğv</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- CREATE -->
+    <section class="view" id="view-create">
+      <div class="card">
+        <p class="muted"><a href="#list">← Anbar</a></p>
+        <div class="section">Yeni məhsul</div>
+        <div class="grid-2">
+          <label><span>Ad</span><input class="input" placeholder="məs. Divar boyası"></label>
+          <label><span>Uçot vahidi</span><input class="input" list="units" value="qutu"><datalist id="units"><option value="qutu"><option value="ədəd"><option value="litr"><option value="kq"></datalist></label>
+          <label><span>Anbarlar</span>
+            <div class="muted" style="padding-top:8px;">
+              <label><input type="checkbox" checked> Təmizlik · min <input class="input" style="width:4rem;display:inline-block;" value="10"></label><br>
+              <label><input type="checkbox"> Təmir · min <input class="input" style="width:4rem;display:inline-block;" value="0"></label>
+            </div>
+          </label>
+        </div>
+        <p class="muted" style="margin-top:10px;">Qalıq 0 olsa belə kataloqda axtarışda görünür — ilk qəbuldan əvvəl də tapılır.</p>
+        <button type="button" class="btn" style="margin-top:12px;">Saxla</button>
+      </div>
+    </section>
+
+    <!-- EMPTY -->
+    <section class="view" id="view-empty">
+      <div class="empty">
+        <p><strong>Hələ məhsul yoxdur.</strong></p>
+        <p>İlk SKU-nu yaradın və ya qəbul gözləyin. Sıfır qalıqlı kataloq sətiri də axtarışda qalır.</p>
+        <a class="btn" href="#create" style="display:inline-block;margin-top:12px;">Yeni məhsul</a>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+const rows = [
+  { sku: "SKU-TP-50", name: "Tualet kağızı", wh: "CLN", whName: "Təmizlik", on: 12, res: 4, avail: 8, min: 10, unit: "qutu", low: true, zero: false },
+  { sku: "SKU-TP-50", name: "Tualet kağızı", wh: "REP", whName: "Təmir", on: 30, res: 0, avail: 30, min: 5, unit: "qutu", low: false, zero: false },
+  { sku: "SKU-CLN-01", name: "Yuyucu vasitə", wh: "CLN", whName: "Təmizlik", on: 3, res: 0, avail: 3, min: 5, unit: "litr", low: true, zero: false },
+  { sku: "SKU-BRS-01", name: "Boya fırçası", wh: "REP", whName: "Təmir", on: 0, res: 0, avail: 0, min: 2, unit: "ədəd", low: true, zero: true },
+  { sku: "SKU-GLV-01", name: "Qoruyucu əlcək", wh: "CLN", whName: "Təmizlik", on: 40, res: 0, avail: 40, min: 10, unit: "cüt", low: false, zero: false },
+];
+
+let filter = "all";
+function statusOf(r) {
+  if (r.zero || r.avail === 0) return '<span class="badge badge-muted">Sıfır qalıq</span>';
+  if (r.low) return '<span class="badge badge-risk">Az qalıq</span>';
+  return '<span class="badge badge-ok">Normal</span>';
+}
+function render() {
+  const q = (document.getElementById("q").value || "").toLowerCase();
+  const wh = document.getElementById("wh-filter").value;
+  const body = document.getElementById("stock-body");
+  const filtered = rows.filter(r => {
+    if (wh && r.wh !== wh) return false;
+    if (q && !(r.sku.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.whName.toLowerCase().includes(q))) return false;
+    if (filter === "low" && !r.low) return false;
+    if (filter === "zero" && !r.zero) return false;
+    if (filter === "issue") return r.sku === "SKU-TP-50" && r.wh === "CLN";
+    return true;
+  });
+  document.getElementById("issue-banner").hidden = filter !== "issue" && filter !== "all";
+  if (filter === "all") document.getElementById("issue-banner").hidden = false;
+  body.innerHTML = filtered.map(r => `
+    <tr class="${r.low ? "row-low" : ""}">
+      <td><a href="#sku">${r.name}</a><div class="muted">${r.sku}</div></td>
+      <td>${r.whName}<div class="muted">${r.wh}</div></td>
+      <td class="num">${r.on} ${r.unit}</td>
+      <td class="num">${r.res} ${r.unit}</td>
+      <td class="num avail">${r.avail} ${r.unit}</td>
+      <td class="num">${r.min} ${r.unit}</td>
+      <td>${statusOf(r)}</td>
+      <td><a href="#sku">Aç</a></td>
+    </tr>`).join("") || `<tr><td colspan="8" class="muted">Uyğun sətir yoxdur.</td></tr>`;
+}
+
+const titles = {
+  list: ["Anbar qalıqları", "Sual: bu anbardan neçə vahid verə bilərəm?"],
+  sku: ["SKU detal", "İki anbar, ayrı minimum — açıq miqdar vahidlə"],
+  issue: ["Material çıxışı", "Tələb ≤ istifadəyə açıq qalıq"],
+  movements: ["Hərəkətlər", "Qəbul / rezerv / çıxış izi"],
+  stocktake: ["İnventar sayımı", "Anbar seçib sayımı aç"],
+  create: ["Yeni məhsul", "Sıfır qalıq da kataloqda qalır"],
+  empty: ["Boş anbar", "İlk məhsulu yaratmaq üçün aydın CTA"],
+};
+
+function show(hash) {
+  const id = (hash || "#list").replace("#", "") || "list";
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("is-on", v.id === "view-" + id));
+  document.querySelectorAll("[data-nav]").forEach(a => a.classList.toggle("is-active", a.getAttribute("href") === "#" + id));
+  const t = titles[id] || titles.list;
+  document.getElementById("page-title").textContent = t[0];
+  document.getElementById("page-job").textContent = t[1];
+  if (id === "list") render();
+}
+
+document.querySelectorAll(".chip[data-filter]").forEach(chip => {
+  chip.addEventListener("click", () => {
+    filter = chip.dataset.filter;
+    document.querySelectorAll(".chip[data-filter]").forEach(c => c.classList.toggle("is-on", c === chip));
+    show("#list");
+    render();
+  });
+});
+document.getElementById("btn-apply").addEventListener("click", render);
+document.getElementById("q").addEventListener("input", render);
+document.getElementById("wh-filter").addEventListener("change", render);
+document.getElementById("chip-low").addEventListener("click", () => { location.hash = "#list"; });
+document.getElementById("btn-confirm-issue").addEventListener("click", () => {
+  document.getElementById("issue-msg").hidden = false;
+});
+document.getElementById("btn-desktop").addEventListener("click", () => document.body.classList.remove("frame-mobile"));
+document.getElementById("btn-mobile").addEventListener("click", () => document.body.classList.add("frame-mobile"));
+window.addEventListener("hashchange", () => show(location.hash));
+show(location.hash);
+render();
+</script>
+</body>
+</html>

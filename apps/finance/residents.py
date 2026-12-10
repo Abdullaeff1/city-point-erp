@@ -169,21 +169,24 @@ def build_resident_row(company: ResidentCompany) -> dict:
     }
 
 
-def resident_company_queryset(*, q: str = ""):
-    """Every non-internal resident company once — lease/invoice/portal not required."""
-    qs = (
-        ResidentCompany.objects.filter(is_internal=False)
-        .select_related("party")
-        .order_by("name", "id")
-    )
+def resident_company_queryset(*, q: str = "", former: bool = False):
+    """Cari rezident şirkətlər (vahid sorğu) — müqavilə/faktura/portal tələb olunmur.
+
+    ``former=True`` cari siyahıdan çıxmış şirkətləri verir; onların fakturaları və
+    borc qalıqları şirkət kartı/debitor reyestri vasitəsilə əvvəlki kimi açıqdır.
+    """
+    from apps.residents.membership import current_resident_companies, former_resident_companies
+
+    base = former_resident_companies() if former else current_resident_companies()
+    qs = base.select_related("party").order_by("name", "id")
     q = (q or "").strip()
     if q:
         qs = filter_text_search(qs, q, "name", "voen", "slug").distinct()
     return qs
 
 
-def build_resident_rows(*, q: str = "") -> tuple[list[dict], int]:
-    qs = resident_company_queryset(q=q)
+def build_resident_rows(*, q: str = "", former: bool = False) -> tuple[list[dict], int]:
+    qs = resident_company_queryset(q=q, former=former)
     # Prefetch leases through party for the page set
     party_ids = list(
         Party.objects.filter(legacy_resident_company__in=qs).values_list("id", flat=True)

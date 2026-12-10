@@ -9,18 +9,31 @@ from django.utils.translation import gettext as _
 from apps.core.search import filter_text_search
 from apps.core.services import DomainError, Service
 from apps.reception.models import (
+    VEHICLE_PLATE_MAX_LENGTH,
     Guest,
+    GuestListImport,
     GuestVisit,
     VisitStatus,
     VisitorAccess,
     VisitorAccessStatus,
     SyncStatus,
     normalize_fin,
+    normalize_vehicle_plate,
 )
 
 
 def new_invite_code() -> str:
     return secrets.token_urlsafe(8)[:12].upper()
+
+
+def clean_vehicle_plate(value) -> str:
+    """Normalized plate text; empty is valid (the plate is optional)."""
+    plate = normalize_vehicle_plate(value)
+    if len(plate) > VEHICLE_PLATE_MAX_LENGTH:
+        raise DomainError(
+            f"Avtomobil nömrəsi {VEHICLE_PLATE_MAX_LENGTH} simvoldan uzun ola bilməz."
+        )
+    return plate
 
 
 # Visit types that may enter without ID held / seriya (no override required).
@@ -133,10 +146,12 @@ class ReceptionService(Service):
         actor=None,
         allow_id_override: bool = False,
         guest_card_number: str = "",
+        vehicle_plate: str = "",
     ) -> GuestVisit:
         cls.require(company is not None, "Şirkət seçilməlidir.")
         held = bool(id_document_held)
         card = normalize_guest_card(guest_card_number)
+        plate = clean_vehicle_plate(vehicle_plate)
         fin = normalize_fin(fin_code)
         reason = (id_override_reason or "").strip()
         # Vəsiqə məcburi deyil; qonaq kartı veriləndə vəsiqə + seriya lazımdır.
@@ -175,6 +190,7 @@ class ReceptionService(Service):
             id_document_held=held,
             id_override_reason=(reason if (not held and reason) else ""),
             notes=notes or "",
+            vehicle_plate=plate,
             pre_registered=False,
         )
         if card:
@@ -211,12 +227,17 @@ class ReceptionService(Service):
         guest_card_number: str = "",
         notes: str = "",
         actor=None,
+        vehicle_plate: str | None = None,
     ) -> GuestVisit:
-        """Correct guest details. Check-in and check-out times stay as recorded."""
+        """Correct guest details. Check-in and check-out times stay as recorded.
+
+        ``vehicle_plate=None`` keeps the stored plate; ``""`` clears it.
+        """
         visit = GuestVisit.objects.select_for_update().select_related("guest").get(pk=visit.pk)
         cls.require(visit.status != VisitStatus.CANCELLED, "Ləğv olunmuş ziyarət dəyişdirilə bilməz.")
         held = bool(id_document_held)
         card = normalize_guest_card(guest_card_number)
+        plate = None if vehicle_plate is None else clean_vehicle_plate(vehicle_plate)
         fin = normalize_fin(fin_code)
         first = (first_name or "").strip()
         last = (last_name or "").strip()
@@ -245,17 +266,19 @@ class ReceptionService(Service):
         visit.notes = notes or ""
         if held:
             visit.id_override_reason = ""
-        visit.save(
-            update_fields=[
-                "company",
-                "host",
-                "visit_type",
-                "id_document_held",
-                "notes",
-                "id_override_reason",
-                "updated_at",
-            ]
-        )
+        fields = [
+            "company",
+            "host",
+            "visit_type",
+            "id_document_held",
+            "notes",
+            "id_override_reason",
+            "updated_at",
+        ]
+        if plate is not None:
+            visit.vehicle_plate = plate
+            fields.append("vehicle_plate")
+        visit.save(update_fields=fields)
         if card:
             create_visitor_access(visit, credential=card)
         else:
@@ -285,9 +308,12 @@ class ReceptionService(Service):
         first_name: str = "",
         last_name: str = "",
         guest_card_number: str = "",
+        vehicle_plate: str | None = None,
     ) -> GuestVisit:
+        """``vehicle_plate=None`` keeps the plate saved at pre-registration / import."""
         visit = GuestVisit.objects.select_for_update().select_related("guest").get(pk=visit.pk)
         cls.require(visit.status != VisitStatus.CANCELLED, "Ləğv olunmuş ziyarət check-in edilə bilməz.")
+        plate = None if vehicle_plate is None else clean_vehicle_plate(vehicle_plate)
         cls.require(
             visit.status in (VisitStatus.PRE_REGISTERED, VisitStatus.WAITING),
             "Bu ziyarət check-in üçün uyğun deyil.",
@@ -324,15 +350,11 @@ class ReceptionService(Service):
         visit.check_in_at = timezone.now()
         visit.id_document_held = held
         visit.id_override_reason = reason if (not held and reason) else ""
-        visit.save(
-            update_fields=[
-                "status",
-                "check_in_at",
-                "id_document_held",
-                "id_override_reason",
-                "updated_at",
-            ]
-        )
+        fields = ["status", "check_in_at", "id_document_held", "id_override_reason", "updated_at"]
+        if plate is not None:
+            visit.vehicle_plate = plate
+            fields.append("vehicle_plate")
+        visit.save(update_fields=fields)
         if card:
             create_visitor_access(visit, credential=card)
         _audit("visit.check_in", actor=actor, entity=visit)
@@ -350,6 +372,8 @@ class ReceptionService(Service):
     @transaction.atomic
     def check_in_list(cls, list_import, *, actor=None) -> int:
         """Check in every still-waiting guest from one uploaded list. No ID is taken."""
+        # Same batch lock as cancel_list_pending: the two actions are serialized per batch.
+        GuestListImport.objects.select_for_update().get(pk=list_import.pk)
         visits = list(
             GuestVisit.objects.select_for_update()
             .filter(
@@ -558,6 +582,54 @@ class ReceptionService(Service):
         _audit("visit.cancelled", actor=actor, entity=visit)
         return visit
 
+    PENDING_BATCH_STATUSES = (VisitStatus.PRE_REGISTERED, VisitStatus.WAITING)
+
+    @classmethod
+    def count_pending_in_list(cls, list_import) -> int:
+        """Guests of this saved batch that have not entered (and were not removed)."""
+        return GuestVisit.objects.filter(
+            list_import_id=list_import.pk,
+            status__in=cls.PENDING_BATCH_STATUSES,
+            batch_cancelled_at__isnull=True,
+        ).count()
+
+    @classmethod
+    @transaction.atomic
+    def cancel_list_pending(cls, list_import, *, actor=None) -> int:
+        """Remove the not-yet-entered guests of one saved batch from the journal.
+
+        Membership is the persisted ``GuestVisit.list_import`` id only. The batch row is
+        locked first (check_in_list takes the same lock), then every pending visit is
+        locked and its status re-checked inside this transaction, so a guest admitted by
+        a concurrent request is never touched. Admitted / left guests keep their history.
+        Repeating the call finds nothing pending and returns 0.
+        """
+        GuestListImport.objects.select_for_update().get(pk=list_import.pk)
+        visits = list(
+            GuestVisit.objects.select_for_update()
+            .filter(
+                list_import_id=list_import.pk,
+                status__in=cls.PENDING_BATCH_STATUSES,
+                batch_cancelled_at__isnull=True,
+            )
+            .order_by("pk")
+        )
+        now = timezone.now()
+        removed = []
+        for visit in visits:
+            # Reuses the standard cancellation (re-locks, re-checks status, audits).
+            cls.cancel_visit(visit, actor=actor)
+            GuestVisit.objects.filter(pk=visit.pk).update(batch_cancelled_at=now)
+            removed.append(visit.pk)
+        if removed:
+            _audit(
+                "reception.guest_list.pending_cancelled",
+                actor=actor,
+                entity=list_import,
+                new={"visit_ids": removed, "count": len(removed)},
+            )
+        return len(removed)
+
     @classmethod
     @transaction.atomic
     def mark_no_show(cls, visit: GuestVisit, *, actor=None) -> GuestVisit:
@@ -585,7 +657,9 @@ def pre_register_visit(
     portal_user=None,
     location_note: str = "",
     visit_type=None,
+    vehicle_plate: str = "",
 ) -> GuestVisit:
+    plate = clean_vehicle_plate(vehicle_plate)
     first = (first_name or "").strip()
     last = (last_name or "").strip()
     if not first and full_name:
@@ -618,6 +692,7 @@ def pre_register_visit(
         invite_code=new_invite_code(),
         created_by_portal_user=portal_user,
         created_by=portal_user,
+        vehicle_plate=plate,
     )
 
 
@@ -1133,7 +1208,9 @@ def revoke_visitor_access(visit: GuestVisit, *, until=None) -> None:
 
 def today_visits_queryset(day=None):
     day = day or timezone.localdate()
-    return GuestVisit.objects.filter(scheduled_for=day).select_related(
+    return GuestVisit.objects.filter(
+        scheduled_for=day, batch_cancelled_at__isnull=True
+    ).select_related(
         "guest", "company", "host", "visit_type", "visitor_access", "floor", "space"
     )
 
@@ -1143,6 +1220,7 @@ def visits_queryset_for_range(date_from, date_to):
     return GuestVisit.objects.filter(
         scheduled_for__gte=date_from,
         scheduled_for__lte=date_to,
+        batch_cancelled_at__isnull=True,
     ).select_related("guest", "company", "host", "visit_type", "visitor_access", "floor", "space")
 
 
@@ -1222,3 +1300,48 @@ def filter_visits(qs, *, q="", status="", company_id=None, id_not_returned=False
             | Q(id_document_held=True, status=VisitStatus.INSIDE)
         )
     return qs
+
+
+def parse_focus_visit_id(raw) -> int | None:
+    value = (raw or "").strip()
+    if value.isdigit():
+        return int(value)
+    return None
+
+
+def apply_visit_focus(visits, *, visit_id: int | None, company_ids=None):
+    """Highlight the alert's visit; never substitute a different guest.
+
+    If the focused visit is outside the current filter (e.g. stale overdue URL
+    after checkout), inject that row so the operator still sees the subject of
+    the alert with its accurate status.
+    """
+    rows = list(visits)
+    ctx = {
+        "focus_visit_id": visit_id,
+        "focus_visit": None,
+        "focus_visit_missing": False,
+        "focus_visit_resolved": False,
+    }
+    if not visit_id:
+        return rows, ctx
+
+    for visit in rows:
+        if visit.pk == visit_id:
+            ctx["focus_visit"] = visit
+            ctx["focus_visit_resolved"] = visit.status != VisitStatus.INSIDE
+            return rows, ctx
+
+    qs = GuestVisit.objects.filter(pk=visit_id).select_related(
+        "guest", "company", "host", "visit_type", "visitor_access", "floor", "space"
+    )
+    if company_ids is not None:
+        qs = qs.filter(company_id__in=company_ids)
+    focus = qs.first()
+    if focus is None:
+        ctx["focus_visit_missing"] = True
+        return rows, ctx
+
+    ctx["focus_visit"] = focus
+    ctx["focus_visit_resolved"] = focus.status != VisitStatus.INSIDE
+    return [focus] + [v for v in rows if v.pk != focus.pk], ctx

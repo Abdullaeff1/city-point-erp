@@ -70,8 +70,8 @@ class ArchiveBase(TestCase):
         ensure_portal_membership(self.res_other, self.other_company)
         charge = Charge.objects.create(
             party=self.party,
-            source=ChargeSource.RENT,
-            description="rent",
+            source=ChargeSource.SERVICE_CHARGE,
+            description="service charge",
             amount=Decimal("100.00"),
             currency="AZN",
         )
@@ -235,9 +235,10 @@ class ShareVersionTests(ArchiveBase):
         self.assertEqual(Notification.objects.filter(event_key=key1).count(), 1)
 
         # Draft v2 does not auto-promote.
-        v2 = DocumentService.add_version(
-            doc, uploaded_file=_pdf("v2.pdf", b"%PDF-1.4 V2"), created_by=self.accountant
-        )
+        with self.captureOnCommitCallbacks(execute=True):
+            v2 = DocumentService.add_version(
+                doc, uploaded_file=_pdf("v2.pdf", b"%PDF-1.4 V2"), created_by=self.accountant
+            )
         doc.refresh_from_db()
         self.assertEqual(doc.portal_shared_version_id, v1.pk)
         with DocumentService.current_portal_file(doc).open("rb") as fh:
@@ -253,6 +254,18 @@ class ShareVersionTests(ArchiveBase):
         key2 = f"document.shared.{doc.pk}.v{v2.pk}"
         self.assertEqual(Notification.objects.filter(event_key=key2, user=self.res).count(), 1)
         self.assertFalse(Notification.objects.filter(user=self.res_other).exists())
+
+    def test_document_deletion_removes_all_version_files_after_commit(self):
+        doc = DocumentService.upload_new(title="Archive", uploaded_file=_pdf(), company=self.company)
+        original = doc.file.name
+        latest = DocumentService.add_version(doc, uploaded_file=_pdf("new.pdf")).file.name
+        storage = doc.file.storage
+        with self.captureOnCommitCallbacks(execute=True):
+            DocumentService.delete_document(doc, actor=self.accountant)
+            self.assertTrue(storage.exists(original))
+            self.assertTrue(storage.exists(latest))
+        self.assertFalse(storage.exists(original))
+        self.assertFalse(storage.exists(latest))
 
     def test_company_must_match(self):
         doc = DocumentService.upload_new(

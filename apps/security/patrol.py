@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
@@ -461,3 +461,29 @@ def posted_mark_rows(sheet, post):
             )
         grid.append(cells)
     return grid
+
+
+def delete_sheet(*, sheet: FloorPatrolSheet, user, ip_address=None) -> date:
+    """Delete one night sheet and cascaded rounds/marks. Returns the removed night_date."""
+    from apps.audit.services import log_action
+
+    night = sheet.night_date
+    old_values = _snapshot(sheet)
+    sheet_id = sheet.pk
+    with transaction.atomic():
+        locked = FloorPatrolSheet.objects.select_for_update().get(pk=sheet_id)
+        locked.delete()
+        log_action(
+            action="floor_patrol.deleted",
+            actor=user,
+            entity=None,
+            old_values={
+                **old_values,
+                "sheet_id": sheet_id,
+                "night_date": night.isoformat(),
+            },
+            new_values={},
+            source="security",
+            ip_address=ip_address,
+        )
+    return night

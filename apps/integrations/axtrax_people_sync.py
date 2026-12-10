@@ -287,6 +287,7 @@ def _resolve_company(department_id: int, department_name: str) -> tuple[Resident
             status=CompanyStatus.ACTIVE,
             portal_active=(slug == "asbc") and not internal,
             is_internal=internal,
+            is_current_resident=False,
         )
         created = True
     _upsert_external(AXTRAX_SYSTEM, ext_id, company)
@@ -391,9 +392,13 @@ def _badge_owner_map(departments: dict[int, dict]) -> dict[str, int]:
     return winners
 
 
-def sync_people_from_payload(payload: dict) -> dict:
-    """Apply an AxTrax people payload (file or live MSSQL) into ERP."""
-    return _sync_people_payload(payload)
+def sync_people_from_payload(payload: dict, *, apply_membership: bool = False) -> dict:
+    """Apply an AxTrax people payload (file or live MSSQL) into ERP.
+
+    ``apply_membership=True`` cari rezident siyahısını da yeniləyir — yalnız doğrulanmış
+    oxunuşdan (bax: ``axtrax_membership.validate_payload``).
+    """
+    return _sync_people_payload(payload, apply_membership=apply_membership)
 
 
 def _collect_seen_emp_ids(departments: dict) -> set[int]:
@@ -419,7 +424,7 @@ def _deactivate_missing_axtrax_employees(seen_emp_ids: set[int], stats: dict) ->
             ax_id = int(str(ident.external_id).split(":", 1)[1])
         except (IndexError, ValueError):
             continue
-        if ax_id in seen_emp_ids:
+        if AXTRAX_EMP_ALIASES.get(ax_id, ax_id) in seen_emp_ids:
             continue
         employee = ResidentEmployee.objects.filter(pk=ident.entity_id).first()
         if not employee:
@@ -428,8 +433,28 @@ def _deactivate_missing_axtrax_employees(seen_emp_ids: set[int], stats: dict) ->
             stats["employees_deactivated"] += 1
 
 
+def _sync_people_payload(
+    payload: dict, *, apply_membership: bool = False, live: bool = False
+) -> dict:
+    """Tam ixracı doğrula; köhnə formatda yalnız daxil olan sətirləri yenilə.
+
+    Doğrulama uğursuz olarsa heç nə yazılmır: işçi güzgüsü və cari rezident siyahısı
+    sonuncu təsdiqlənmiş vəziyyətdə qalır.
+    """
+    from apps.integrations import axtrax_membership
+
+    snapshot = None
+    if apply_membership or "complete" in payload or "expected_employee_count" in payload:
+        try:
+            snapshot = axtrax_membership.validate_payload(payload, live=live)
+        except axtrax_membership.PeopleSyncValidationError as exc:
+            axtrax_membership.record_validation_failure(exc, payload)
+            raise
+    return _apply_people_payload(payload, snapshot, apply_membership=apply_membership)
+
+
 @transaction.atomic
-def _sync_people_payload(payload: dict) -> dict:
+def _apply_people_payload(payload: dict, snapshot, *, apply_membership: bool) -> dict:
     rows = payload.get("rows") or []
     departments = _group_rows(rows)
     group_lookup = _build_access_group_lookup(payload)
@@ -441,8 +466,8 @@ def _sync_people_payload(payload: dict) -> dict:
     stats["access_groups_in_file"] = len(group_lookup)
 
     # Əvvəl eksportda olmayanları deaktiv et ki, kart reclaim yalnız aktivlərdə işləsin.
-    seen_emp_ids = _collect_seen_emp_ids(departments)
-    _deactivate_missing_axtrax_employees(seen_emp_ids, stats)
+    if snapshot is not None:
+        _deactivate_missing_axtrax_employees(_collect_seen_emp_ids(departments), stats)
 
     for dept in departments.values():
         company, created = _resolve_company(dept["department_id"], dept["department_name"])
@@ -453,8 +478,6 @@ def _sync_people_payload(payload: dict) -> dict:
         for emp in dept["employees"].values():
             raw_emp_id = int(emp["employee_id"])
             canonical_emp_id = AXTRAX_EMP_ALIASES.get(raw_emp_id, raw_emp_id)
-            seen_emp_ids.add(raw_emp_id)
-            seen_emp_ids.add(canonical_emp_id)
             axtrax_name = clean_person_name(emp["first_name"], emp["middle_name"], emp["last_name"])
             locked_name = AXTRAX_DISPLAY_NAME_LOCKS.get(canonical_emp_id)
             full_name = locked_name or axtrax_name
@@ -594,6 +617,11 @@ def _sync_people_payload(payload: dict) -> dict:
                 _upsert_external(AXTRAX_SYSTEM, ext_canonical, employee)
             PartyService.upsert_person_from_employee(employee)
 
+    if apply_membership:
+        from apps.integrations import axtrax_membership
+
+        axtrax_membership.apply_membership(axtrax_membership.build_decisions(snapshot), stats=stats)
+
     SyncLog.objects.create(
         system=AXTRAX_SYSTEM,
         operation="sync_people",
@@ -604,11 +632,12 @@ def _sync_people_payload(payload: dict) -> dict:
     return dict(stats)
 
 
-def sync_people_from_export(path: Path) -> dict:
-    return _sync_people_payload(load_export(path))
+def sync_people_from_export(path: Path, *, apply_membership: bool = False) -> dict:
+    return _sync_people_payload(load_export(path), apply_membership=apply_membership)
 
 
 def sync_people_from_mssql() -> dict:
+    """Canlı AxTrax oxunuşu — doğrulanarsa cari rezident siyahısını da yeniləyir."""
     from apps.integrations.axtrax_mssql import fetch_people_payload
 
-    return _sync_people_payload(fetch_people_payload())
+    return _sync_people_payload(fetch_people_payload(), apply_membership=True, live=True)

@@ -16,7 +16,8 @@ from apps.property.models import (
     OperationalStatus,
     Space,
 )
-from apps.reception.models import VisitorType
+from apps.reception.models import VEHICLE_PLATE_MAX_LENGTH, VisitorType, normalize_vehicle_plate
+from apps.residents.membership import current_resident_companies
 from apps.residents.models import ResidentCompany, ResidentEmployee
 from apps.tickets.models import Ticket, TicketCategory, TicketPriority, TicketSubcategory, TicketType
 from apps.tickets.services import allowed_resident_priorities, allowed_staff_priorities, citypoint_ticket_assignees
@@ -295,7 +296,7 @@ class PortalTicketForm(forms.ModelForm):
         self.fields["ticket_type"].initial = ticket_type
         self.fields["category"].queryset = categories_for_ticket_type(ticket_type)
         self.fields["space"].required = False
-        self.fields["description"].required = False
+        self.fields["description"].required = True
 
         category_id = None
         if self.data.get("category"):
@@ -350,6 +351,8 @@ class PortalTicketForm(forms.ModelForm):
         ticket_type = cleaned.get("ticket_type")
         description = (cleaned.get("description") or "").strip()
         cleaned["description"] = description
+        if not description and "description" not in self.errors:
+            self.add_error("description", _("Təsvir mütləqdir."))
         if self.fields["company"].required and not cleaned.get("company"):
             self.add_error("company", _("Şirkət seçin."))
         company = cleaned.get("company") or self._fixed_company
@@ -631,6 +634,18 @@ class GuestVisitForm(forms.Form):
         help_text=_("Yalnız vəsiqə qəbul olunanda. İstəyə bağlı; çıxış Access ilə bağlana bilər."),
         widget=forms.TextInput(attrs={"placeholder": _("Kart nömrəsi"), "autocomplete": "off"}),
     )
+    arrived_by_vehicle = forms.BooleanField(
+        required=False,
+        initial=False,
+        label=_("Avtomobillə gəlib"),
+    )
+    vehicle_plate = forms.CharField(
+        required=False,
+        label=_("Avtomobilin dövlət qeydiyyat nişanı"),
+        max_length=VEHICLE_PLATE_MAX_LENGTH,
+        help_text=_("İstəyə bağlı. Məsələn: 10-YS-508"),
+        widget=forms.TextInput(attrs={"placeholder": "10-YS-508", "autocomplete": "off"}),
+    )
     id_override_reason = forms.CharField(
         required=False,
         label=_("Vəsiqəsiz giriş səbəbi"),
@@ -650,7 +665,7 @@ class GuestVisitForm(forms.Form):
 
     def __init__(self, *args, company=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["company"].queryset = ResidentCompany.objects.filter(status="active", is_internal=False)
+        self.fields["company"].queryset = current_resident_companies()
         hosts = ResidentEmployee.objects.filter(is_active=True).select_related("company")
         if company:
             hosts = hosts.filter(company=company)
@@ -677,6 +692,11 @@ class GuestVisitForm(forms.Form):
             )
         if held and not (cleaned.get("fin_code") or "").strip():
             self.add_error("fin_code", _("Vəsiqə qəbul olunanda seriya nömrəsi tələb olunur."))
+        # Plate is optional; without "Avtomobillə gəlib" any (hidden) value is discarded.
+        if cleaned.get("arrived_by_vehicle"):
+            cleaned["vehicle_plate"] = normalize_vehicle_plate(cleaned.get("vehicle_plate"))
+        else:
+            cleaned["vehicle_plate"] = ""
         visit_type = cleaned.get("visit_type")
         if visit_type is not None and visit_type.code == LEASE_AREA_CODE:
             company = ResidentCompany.objects.filter(slug=CITY_POINT_SLUG, status="active").first()
@@ -820,9 +840,10 @@ class SpaceForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["floor"].queryset = Floor.objects.select_related("building").order_by("code")
-        self.fields["resident"].queryset = ResidentCompany.objects.filter(is_internal=False).order_by(
-            "name"
-        )
+        companies = current_resident_companies()
+        if self.instance.resident_id:
+            companies |= ResidentCompany.objects.filter(pk=self.instance.resident_id, is_internal=False)
+        self.fields["resident"].queryset = companies.order_by("name")
         self.fields["resident"].required = False
         self.fields["resident"].empty_label = _("— Boş —")
         self.fields["name"].required = False

@@ -230,8 +230,11 @@ class Phase6NotifyLinkAcceptanceTests(TestCase):
         note = Notification.objects.get(
             user=self.acct, event_key=f"crm.lease_app.submit.{app.pk}.{self.acct.pk}"
         )
-        url = notification_target_url(note, None, self.acct, "erp")
-        self.assertEqual(url, reverse("erp:crm_lease_applications"))
+        # The accountant lives in the Finance portal: the link opens that exact
+        # application inside /finance/, not the CRM list.
+        url = notification_target_url(note, None, self.acct, "finance")
+        self.assertEqual(url, reverse("finance:lease_application_detail", kwargs={"pk": app.pk}))
         self.client.force_login(self.acct)
         page = self.client.get(url)
         self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.context["application"].pk, app.pk)

@@ -19,6 +19,11 @@ class Command(BaseCommand):
             action="store_true",
             help="Pull latest people/cards live from AxTrax MS SQL (ignores --file)",
         )
+        parser.add_argument(
+            "--apply-membership",
+            action="store_true",
+            help="Fayl ixracından cari rezident siyahısını da yenilə (yalnız təzə ixrac; --from-mssql həmişə yeniləyir)",
+        )
 
     def handle(self, *args, **options):
         if options["from_mssql"]:
@@ -30,7 +35,7 @@ class Command(BaseCommand):
                 path = Path.cwd() / path
             if not path.exists():
                 raise CommandError(f"Export file not found: {path}")
-            stats = sync_people_from_export(path)
+            stats = sync_people_from_export(path, apply_membership=options["apply_membership"])
             self.stdout.write(self.style.SUCCESS("AxTrax people sync tamamlandı."))
         for key, value in sorted(stats.items()):
             self.stdout.write(f"  {key}: {value}")

@@ -156,7 +156,7 @@
           {% else %}
             {% include "partials/crm_status_pill.html" with pill_label=lead.get_qualification_display pill_kind="open" %}
           {% endif %}
-          <div class="cp-meta mt-1">{{ lead.get_pipeline_stage_display }}</div>
+          <div class="cp-meta mt-1">{% if lead.status == "new" and lead.qualification == "unreviewed" %}{{ lead.get_status_display }}{% else %}{{ lead.get_pipeline_stage_display }}{% endif %}</div>
         </td>
         <td>{% if lead.owner %}{{ lead.owner.display_name }}{% else %}—{% endif %}</td>
         <td>{{ lead.get_source_display }}</td>

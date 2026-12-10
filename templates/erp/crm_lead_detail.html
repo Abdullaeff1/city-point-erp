@@ -30,10 +30,14 @@
         <p class="crm-profile-header__sub">
           {% if lead.company_name and lead.full_name %}{{ lead.company_name }} · {% endif %}
           {% translate "Lid" %} #{{ lead.pk }}
+          {% if lead.owner %} · {% translate "Məsul" %}: {{ lead.owner.display_name }}{% endif %}
           {% if lead.email %} · {{ lead.email }}{% endif %}
           {% if lead.phone %} · {{ lead.phone }}{% endif %}
         </p>
         <div class="flex gap-2 mt-2" style="flex-wrap:wrap;">
+          {% if lead.status == "new" %}
+            {% include "partials/crm_status_pill.html" with pill_label=lead.get_status_display pill_kind="new" %}
+          {% endif %}
           {% if lead.qualification == "potential" %}
             {% include "partials/crm_status_pill.html" with pill_label=lead.get_qualification_display pill_kind="potential" %}
           {% elif lead.qualification == "non_potential" %}
@@ -41,7 +45,9 @@
           {% else %}
             {% include "partials/crm_status_pill.html" with pill_label=lead.get_qualification_display pill_kind="new" %}
           {% endif %}
-          {% include "partials/crm_status_pill.html" with pill_label=lead.get_pipeline_stage_display pill_kind="info" %}
+          {% if lead.status != "new" or lead.qualification != "unreviewed" %}
+            {% include "partials/crm_status_pill.html" with pill_label=lead.get_pipeline_stage_display pill_kind="info" %}
+          {% endif %}
           {% include "partials/crm_status_pill.html" with pill_label=lead.get_record_status_display pill_kind="open" %}
         </div>
       </div>
@@ -98,6 +104,14 @@
             <span class="cp-meta">{% translate "E-poçt" %}</span>
             <input class="cp-input mt-1 w-full" name="email" type="email" value="{{ lead.email }}" autocomplete="email">
           </label>
+          <div>
+            <span class="cp-meta">{% translate "Məsul" %}</span>
+            <p class="mt-1">{{ lead.owner.display_name|default:"—" }}</p>
+          </div>
+          <div>
+            <span class="cp-meta">{% translate "Status" %}</span>
+            <p class="mt-1">{{ lead.get_status_display }}</p>
+          </div>
         </div>
       </div>
 
@@ -157,7 +171,10 @@
           </div>
           <label>
             <span class="cp-meta">{% translate "İşçi sayı" %}</span>
-            <input class="cp-input mt-1 w-full" name="employee_count" inputmode="numeric" value="{{ lead.employee_count|default_if_none:'' }}">
+            <input class="cp-input mt-1 w-full" name="employee_count" inputmode="numeric" value="{{ lead.employee_count|default_if_none:'' }}" placeholder="{% if lead.employee_count_raw %}{% translate 'Dəqiq say (ixtiyari)' %}{% endif %}">
+            {% if lead.employee_count_raw %}
+            <span class="cp-meta mt-1">{% translate "Saytdan komanda ölçüsü" %}: {{ lead.employee_count_raw }}</span>
+            {% endif %}
           </label>
           <label class="crm-opp-span-2">
             <span class="cp-meta">{% translate "Qeyd" %}</span>
@@ -209,8 +226,25 @@
         <div class="crm-kv-value">{{ lead.get_source_display }}</div>
       </div>
       <div class="crm-kv-row">
+        <div class="crm-kv-label"><i data-lucide="user-check"></i> {% translate "Məsul" %}</div>
+        <div class="crm-kv-value">{% if lead.owner %}{{ lead.owner.display_name }}{% else %}—{% endif %}</div>
+      </div>
+      <div class="crm-kv-row">
+        <div class="crm-kv-label"><i data-lucide="badge-info"></i> {% translate "Status" %}</div>
+        <div class="crm-kv-value">{{ lead.get_status_display }}</div>
+      </div>
+      <div class="crm-kv-row">
         <div class="crm-kv-label"><i data-lucide="ruler"></i> {% translate "Sahə tələbi" %}</div>
         <div class="crm-kv-value">{{ lead.min_area_m2|default:"—" }} – {{ lead.max_area_m2|default:"—" }} m²</div>
+      </div>
+      <div class="crm-kv-row">
+        <div class="crm-kv-label"><i data-lucide="users"></i> {% translate "Komanda ölçüsü" %}</div>
+        <div class="crm-kv-value">
+          {% if lead.employee_count_raw %}{{ lead.employee_count_raw }}{% else %}—{% endif %}
+          {% if lead.employee_count != None %}
+            <span class="cp-meta">· {% translate "Dəqiq say" %}: {{ lead.employee_count }}</span>
+          {% endif %}
+        </div>
       </div>
       <div class="crm-kv-row">
         <div class="crm-kv-label"><i data-lucide="map-pin"></i> {% translate "Bağlı sahə" %}</div>

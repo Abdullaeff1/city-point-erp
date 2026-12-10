@@ -382,18 +382,61 @@
     <div class="wo-totals">
       <div><div class="cp-meta">{% translate "Material cəmi" %}</div><div class="cp-metric" id="material-total">{{ material_total }}</div></div>
       <div><div class="cp-meta">{% translate "İşçilik cəmi" %}</div><div class="cp-metric" id="labor-total">{{ labor_total }}</div></div>
-      <div><div class="cp-meta">{% translate "Formallaşan yekun" %}</div><div class="cp-metric" id="formed-total">{{ formed_total }}</div></div>
-      <div>
-        <label class="cp-meta" for="resident-amount">{% translate "Rezidentə təqdim olunacaq məbləğ" %}</label>
-        <input class="cp-input mt-1" id="resident-amount" name="resident_amount" inputmode="decimal" value="{% if wo.resident_amount is not None %}{{ wo.resident_amount|unlocalize }}{% endif %}">
-        <label class="cp-meta mt-2"><input type="checkbox" name="billable" value="1" {% if wo.billable %}checked{% endif %}> {% translate "Bu məbləğ rezidentə hesablansın" %}</label>
-      </div>
+      <div><div class="cp-meta">{% translate "Formallaşan yekun (daxili)" %}</div><div class="cp-metric" id="formed-total">{{ formed_total }}</div></div>
     </div>
+
+    <h2 class="cp-section mt-3">{% translate "Təmir xərcini kim qarşılayır?" %}</h2>
+    <p class="cp-meta">{% translate "Daxili maya dəyəri ilə rezidentə yazılan məbləğ ayrıdır. Qərar gözlənilən işdə Charge yaradılmır." %}</p>
+    <fieldset class="mt-2" style="border:0;padding:0;margin:0;">
+      <legend class="cp-meta">{% translate "Qərar" %}</legend>
+      {% for value, label in cost_responsibility_choices %}
+      <label class="cp-meta" style="display:block;margin-top:6px;">
+        <input type="radio" name="cost_responsibility" value="{{ value }}" {% if wo.cost_responsibility == value %}checked{% endif %}>
+        {{ label }}
+      </label>
+      {% endfor %}
+    </fieldset>
+    <div class="mt-2" style="display:grid;gap:8px;max-width:360px;">
+      <label>
+        <span class="cp-meta">{% translate "Rezident şirkəti" %}</span>
+        <div class="mt-1">{{ billing_company.name|default:"—" }}</div>
+      </label>
+      <label>
+        <span class="cp-meta" for="resident-amount">{% translate "Rezidentə yazılacaq məbləğ (AZN)" %}</span>
+        <input class="cp-input mt-1" id="resident-amount" name="resident_amount" inputmode="decimal" value="{% if wo.resident_amount is not None %}{{ wo.resident_amount|unlocalize }}{% endif %}">
+      </label>
+      <label>
+        <span class="cp-meta">{% translate "Məbləğ nəyi əhatə edir" %}</span>
+        <select class="cp-input mt-1" name="cost_charge_basis">
+          <option value="">—</option>
+          {% for value, label in cost_charge_basis_choices %}
+          <option value="{{ value }}" {% if wo.cost_charge_basis == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    {% if wo.cost_responsibility_decided_at %}
+    <p class="cp-meta mt-2">
+      {% translate "Qərar" %}:
+      {{ wo.cost_responsibility_decided_by.get_full_name|default:wo.cost_responsibility_decided_by.email|default:"—" }}
+      · {{ wo.cost_responsibility_decided_at|date:"d.m.Y H:i" }}
+      {% if wo.cost_charge_basis %}· {{ wo.get_cost_charge_basis_display }}{% endif %}
+    </p>
+    {% endif %}
     <button class="cp-btn mt-3" type="submit" name="action" value="sheet">{% translate "Cədvəli saxla" %}</button>
     {% if charges %}
     <div class="mt-3">
-      <div class="cp-meta">{% translate "Yazılmış xərc" %}</div>
-      {% for charge in charges %}<div class="mt-1">{{ charge.description }} · {{ charge.amount }} {{ charge.currency }}</div>{% endfor %}
+      <div class="cp-meta">{% translate "Yazılmış Charge" %}</div>
+      {% for charge in charges %}
+      <div class="mt-1">
+        {{ charge.description }} · {{ charge.amount }} {{ charge.currency }}
+        {% if charge.invoice_id %}
+        · {{ charge.invoice.code }}
+        {% else %}
+        · {% translate "Faktura gözlənilir" %}
+        {% endif %}
+      </div>
+      {% endfor %}
     </div>
     {% endif %}
   </form>
@@ -412,8 +455,35 @@
     </ul>
     {% else %}<p class="cp-meta">{% translate "İşçilik sətri yoxdur." %}</p>{% endif %}
     <div class="wo-totals mt-3">
-      <div><div class="cp-meta">{% translate "Formallaşan yekun" %}</div><div class="cp-metric">{{ formed_total }}</div></div>
+      <div><div class="cp-meta">{% translate "Formallaşan yekun (daxili)" %}</div><div class="cp-metric">{{ formed_total }}</div></div>
     </div>
+    <h2 class="cp-section mt-3">{% translate "Təmir xərcini kim qarşılayır?" %}</h2>
+    <p><strong>{{ wo.get_cost_responsibility_display }}</strong></p>
+    {% if wo.cost_responsibility == "resident" %}
+    <p class="cp-meta mt-1">
+      {% translate "Şirkət" %}: {{ billing_company.name|default:"—" }}
+      · {% translate "Məbləğ" %}: {% if wo.resident_amount is not None %}{{ wo.resident_amount }} AZN{% else %}—{% endif %}
+      {% if wo.cost_charge_basis %}· {{ wo.get_cost_charge_basis_display }}{% endif %}
+    </p>
+    {% endif %}
+    {% if wo.cost_responsibility_decided_at %}
+    <p class="cp-meta mt-1">
+      {{ wo.cost_responsibility_decided_by.get_full_name|default:wo.cost_responsibility_decided_by.email|default:"—" }}
+      · {{ wo.cost_responsibility_decided_at|date:"d.m.Y H:i" }}
+    </p>
+    {% endif %}
+    {% if wo_charge %}
+    <p class="cp-meta mt-2">
+      {% translate "Charge" %}: {{ wo_charge.amount }} {{ wo_charge.currency }}
+      {% if wo_charge.invoice_id %}
+      · {{ wo_charge.invoice.code }}
+      {% else %}· {% translate "Faktura gözlənilir" %}{% endif %}
+    </p>
+    {% elif wo.cost_responsibility == "pending" and wo.status == "completed" %}
+    <p class="cp-meta mt-2">{% translate "Texniki tamamlanıb — maliyyə qərarı gözlənilir." %}</p>
+    {% elif wo.cost_responsibility == "building" %}
+    <p class="cp-meta mt-2">{% translate "Rezident Charge yaradılmayıb; daxili material/işçilik tarixçəsi saxlanılır." %}</p>
+    {% endif %}
   </div>
   {% endif %}
 

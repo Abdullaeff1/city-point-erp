@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date, datetime
 from decimal import Decimal
 from threading import Barrier, Thread
 
@@ -296,9 +296,23 @@ class CreditorsRegisterTests(TestCase):
         closing_mar = mar["rows"][0]["closing"]
         self.assertEqual(closing_mar, Decimal("235.00"))
         SupplierInvoiceService.void_supplier_invoice(extra, actor=self.accountant)
+        extra.voided_at = timezone.make_aware(datetime(2026, 4, 10, 12))
+        extra.save(update_fields=["voided_at"])
         mar_after = build_creditor_register(period=self.period, view="faktiki")
-        # voided_at is "now" (test run day Dec 2026) which is AFTER March end → March still counts
         self.assertEqual(mar_after["rows"][0]["closing"], Decimal("235.00"))
+        april = build_creditor_register(period="2026-04")["rows"][0]
+        self.assertEqual(april["opening"], Decimal("235.00"))
+        self.assertEqual(april["period_charges"], Decimal("-25.00"))
+        self.assertEqual(april["closing"], Decimal("210.00"))
+
+        # Move the two active invoices to another supplier, leaving only the historical one.
+        other = Party.objects.create(legal_name="Other supplier")
+        SupplierInvoice.objects.filter(pk__in=[self.inv100.pk, self.inv200.pk]).update(supplier_party=other)
+        detail = build_creditor_detail(self.supplier, period="2026-03")
+        self.assertEqual(detail["row"]["closing"], Decimal("25.00"))
+        self.assertEqual([q["code"] for q in detail["qaimeler"]], [extra.code])
+        self.assertTrue(detail["qaimeler"][0]["affects_balance"])
+        self.assertTrue(any(row["party_id"] == self.supplier.pk for row in detail["rows"]))
 
     def test_source_status_tesdiqlendi_does_not_set_official(self):
         inv = SupplierInvoiceService.create_draft(

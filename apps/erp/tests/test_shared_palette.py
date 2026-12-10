@@ -66,6 +66,17 @@ class SharedPaletteShellTests(TestCase):
         self.assertContains(resp, "css/cp-theme.css")
         self.assertContains(resp, "css/cp-supply.css")
 
+    def test_theme_defines_brand_navy_and_erp_gold(self):
+        from pathlib import Path
+
+        theme = (
+            Path(__file__).resolve().parents[3] / "static" / "css" / "cp-theme.css"
+        ).read_text(encoding="utf-8")
+        self.assertIn("--cp-brand-navy: #353591", theme)
+        self.assertIn("--cp-brand-gold: #c6a15b", theme)
+        self.assertIn("--cp-sidebar-active-bg: #353591", theme)
+        self.assertIn("--cp-selection-bg: var(--cp-brand-gold-pale)", theme)
+
     def test_management_keeps_layout_class_with_shared_palette(self):
         c = Client()
         c.force_login(self.manager)

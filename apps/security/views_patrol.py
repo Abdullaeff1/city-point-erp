@@ -13,6 +13,7 @@ from apps.security.patrol import (
     PATROL_FLOOR_CODES,
     PatrolSaveError,
     citypoint_inspectors,
+    delete_sheet,
     ensure_sheet_marks,
     open_or_create_sheet,
     patrolled_floors,
@@ -82,6 +83,29 @@ class PatrolCreateView(FloorPatrolMixin, View):
             "errors": errors or [],
             "can_edit": True,
         }
+
+
+class PatrolDeleteView(FloorPatrolMixin, View):
+    """POST: delete the selected night sheet (and cascaded rounds/marks)."""
+
+    def post(self, request):
+        if not can_edit_floor_patrol(request.user):
+            raise PermissionDenied("Yoxlama vərəqini silmək icazəniz yoxdur.")
+        raw_id = (request.POST.get("sheet_id") or "").strip()
+        if not raw_id.isdigit():
+            messages.error(request, "Silinəcək gecə seçilməlidir.")
+            return redirect("security:patrol_list")
+        sheet = get_object_or_404(FloorPatrolSheet, pk=int(raw_id))
+        night = delete_sheet(
+            sheet=sheet,
+            user=request.user,
+            ip_address=request.META.get("REMOTE_ADDR"),
+        )
+        messages.success(
+            request,
+            f"{night:%d.%m.%Y} gecəsinin yoxlama vərəqi silindi.",
+        )
+        return redirect("security:patrol_list")
 
 
 class PatrolWordExportView(FloorPatrolMixin, View):

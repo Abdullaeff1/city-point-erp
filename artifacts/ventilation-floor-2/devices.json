@@ -1,0 +1,868 @@
+{
+  "floor": 2,
+  "title": "City Point — 2-ci mərtəbə · Ventilyasiya planı (preview)",
+  "sources": {
+    "left": "E:/2/l2.bmp",
+    "centre": "E:/2/2.bmp",
+    "right": "E:/2/r2.PNG"
+  },
+  "base": {
+    "file": "base.png",
+    "width": 2915,
+    "height": 997
+  },
+  "layout": {
+    "L": {
+      "x": 0,
+      "y": 0,
+      "w": 688,
+      "h": 997
+    },
+    "C": {
+      "x": 688,
+      "y": 0,
+      "w": 1229,
+      "h": 997,
+      "scale": 1.074353448275862,
+      "offset_y": 0
+    },
+    "R": {
+      "x": 1917,
+      "y": 0,
+      "w": 998,
+      "h": 997,
+      "scale": 1.0494736842105263,
+      "offset_y": 0
+    },
+    "trim_px": 12,
+    "ncc": {
+      "LC": {
+        "offset": 0,
+        "score": 0.022562310099601746
+      },
+      "CR": {
+        "offset": 0,
+        "score": -0.06822789460420609
+      }
+    }
+  },
+  "counts": {
+    "left": 28,
+    "centre": 13,
+    "right": 25,
+    "unique_ids": 66,
+    "total_markers": 66
+  },
+  "review_notes": [
+    "R blob count 25 vs expected IDs 31 — sağ panel etiket uyğunluğu sahib təsdiqi tələb edir",
+    "L–C TİKİŞİ (sahib təsdiqi): avtomatik NCC etibarsızdır (offset_auto=-22px, score=0.023). Sol panel (yaşıl/bənövşəyi CAD, 151–178) ilə mərkəz panel (narıncı sxem, AS 62–74) eyni üslubda deyil; uydurma divar çəkilməyib. Preview-də panellər yuxarı kənara hizalanıb, 12px trim tətbiq edilib.",
+    "C–R TİKİŞİ (sahib təsdiqi): avtomatik NCC etibarsızdır (offset_auto=156px, score=-0.068). Mərkəz (narıncı AS etiketləri) ilə sağ panel (boz CAD, 400/40 seriyası) uyğun memarlıq tikişi vermir; uydurma birləşmə yoxdur."
+  ],
+  "devices": [
+    {
+      "id": "47",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        578,
+        307
+      ],
+      "uncertain": false,
+      "x": 2511.6,
+      "y": 322.2
+    },
+    {
+      "id": "48",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        854,
+        310
+      ],
+      "uncertain": false,
+      "x": 2801.3,
+      "y": 325.3
+    },
+    {
+      "id": "49",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        394,
+        852
+      ],
+      "uncertain": false,
+      "x": 2318.5,
+      "y": 894.2
+    },
+    {
+      "id": "50",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        489,
+        852
+      ],
+      "uncertain": true,
+      "x": 2418.2,
+      "y": 894.2
+    },
+    {
+      "id": "51",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        649,
+        850
+      ],
+      "uncertain": true,
+      "x": 2586.1,
+      "y": 892.1
+    },
+    {
+      "id": "52",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        744,
+        850
+      ],
+      "uncertain": true,
+      "x": 2685.8,
+      "y": 892.1
+    },
+    {
+      "id": "59",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        489,
+        536
+      ],
+      "uncertain": false,
+      "x": 2418.2,
+      "y": 562.5
+    },
+    {
+      "id": "60",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        744,
+        486
+      ],
+      "uncertain": false,
+      "x": 2685.8,
+      "y": 510.0
+    },
+    {
+      "id": "61",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        858,
+        451
+      ],
+      "uncertain": false,
+      "x": 2805.4,
+      "y": 473.3
+    },
+    {
+      "id": "62",
+      "section": "centre",
+      "source": "2.bmp",
+      "source_xy": [
+        885,
+        799
+      ],
+      "label_as": "AS 62",
+      "uncertain": false,
+      "x": 1626.8,
+      "y": 858.4
+    },
+    {
+      "id": "63",
+      "section": "centre",
+      "source": "2.bmp",
+      "source_xy": [
+        866,
+        542
+      ],
+      "label_as": "AS 63",
+      "uncertain": false,
+      "x": 1606.4,
+      "y": 582.3
+    },
+    {
+      "id": "64",
+      "section": "centre",
+      "source": "2.bmp",
+      "source_xy": [
+        828,
+        328
+      ],
+      "label_as": "AS 64",
+      "uncertain": false,
+      "x": 1565.6,
+      "y": 352.4
+    },
+    {
+      "id": "65",
+      "section": "centre",
+      "source": "2.bmp",
+      "source_xy": [
+        886,
+        245
+      ],
+      "label_as": "AS 65",
+      "uncertain": false,
+      "x": 1627.9,
+      "y": 263.2
+    },
+    {
+      "id": "66",
+      "section": "centre",
+      "source": "2.bmp",
+      "source_xy": [
+        989,
+        93
+      ],
+      "label_as": "AS 66",
+      "uncertain": false,
+      "x": 1738.5,
+      "y": 99.9
+    },
+    {
+      "id": "67",
+      "section": "centre",
+      "source": "2.bmp",
+      "source_xy": [
+        793,
+        464
+      ],
+      "label_as": "AS 67",
+      "uncertain": false,
+      "x": 1528.0,
+      "y": 498.5
+    },
+    {
+      "id": "68",
+      "section": "centre",
+      "source": "2.bmp",
+      "source_xy": [
+        699,
+        464
+      ],
+      "label_as": "AS 68",
+      "uncertain": false,
+      "x": 1427.0,
+      "y": 498.5
+    },
+    {
+      "id": "69",
+      "section": "centre",
+      "source": "2.bmp",
+      "source_xy": [
+        490,
+        464
+      ],
+      "label_as": "AS 69",
+      "uncertain": false,
+      "x": 1202.4,
+      "y": 498.5
+    },
+    {
+      "id": "70",
+      "section": "centre",
+      "source": "2.bmp",
+      "source_xy": [
+        397,
+        464
+      ],
+      "label_as": "AS 70",
+      "uncertain": false,
+      "x": 1102.5,
+      "y": 498.5
+    },
+    {
+      "id": "71",
+      "section": "centre",
+      "source": "2.bmp",
+      "source_xy": [
+        260,
+        211
+      ],
+      "label_as": "AS 71",
+      "uncertain": false,
+      "x": 955.3,
+      "y": 226.7
+    },
+    {
+      "id": "72",
+      "section": "centre",
+      "source": "2.bmp",
+      "source_xy": [
+        453,
+        328
+      ],
+      "label_as": "AS 72",
+      "uncertain": false,
+      "x": 1162.7,
+      "y": 352.4
+    },
+    {
+      "id": "73",
+      "section": "centre",
+      "source": "2.bmp",
+      "source_xy": [
+        319,
+        542
+      ],
+      "label_as": "AS 73",
+      "uncertain": false,
+      "x": 1018.7,
+      "y": 582.3
+    },
+    {
+      "id": "74",
+      "section": "centre",
+      "source": "2.bmp",
+      "source_xy": [
+        319,
+        799
+      ],
+      "label_as": "AS 74",
+      "uncertain": false,
+      "x": 1018.7,
+      "y": 858.4
+    },
+    {
+      "id": "151",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        570,
+        78
+      ],
+      "uncertain": false,
+      "x": 570.0,
+      "y": 78
+    },
+    {
+      "id": "152",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        523,
+        58
+      ],
+      "uncertain": false,
+      "x": 523.0,
+      "y": 58
+    },
+    {
+      "id": "153",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        379,
+        68
+      ],
+      "uncertain": false,
+      "x": 379.0,
+      "y": 68
+    },
+    {
+      "id": "154",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        327,
+        52
+      ],
+      "uncertain": false,
+      "x": 327.0,
+      "y": 52
+    },
+    {
+      "id": "155",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        214,
+        54
+      ],
+      "uncertain": false,
+      "x": 214.0,
+      "y": 54
+    },
+    {
+      "id": "156",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        92,
+        54
+      ],
+      "uncertain": false,
+      "x": 92.0,
+      "y": 54
+    },
+    {
+      "id": "157",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        93,
+        142
+      ],
+      "uncertain": false,
+      "x": 93.0,
+      "y": 142
+    },
+    {
+      "id": "158",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        93,
+        214
+      ],
+      "uncertain": false,
+      "x": 93.0,
+      "y": 214
+    },
+    {
+      "id": "159",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        243,
+        193
+      ],
+      "uncertain": false,
+      "x": 243.0,
+      "y": 193
+    },
+    {
+      "id": "160",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        308,
+        193
+      ],
+      "uncertain": false,
+      "x": 308.0,
+      "y": 193
+    },
+    {
+      "id": "161",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        369,
+        193
+      ],
+      "uncertain": false,
+      "x": 369.0,
+      "y": 193
+    },
+    {
+      "id": "162",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        93,
+        311
+      ],
+      "uncertain": false,
+      "x": 93.0,
+      "y": 311
+    },
+    {
+      "id": "163",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        93,
+        401
+      ],
+      "uncertain": false,
+      "x": 93.0,
+      "y": 401
+    },
+    {
+      "id": "164",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        187,
+        401
+      ],
+      "uncertain": false,
+      "x": 187.0,
+      "y": 401
+    },
+    {
+      "id": "165",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        144,
+        499
+      ],
+      "uncertain": false,
+      "x": 144.0,
+      "y": 499
+    },
+    {
+      "id": "166",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        363,
+        534
+      ],
+      "uncertain": false,
+      "x": 363.0,
+      "y": 534
+    },
+    {
+      "id": "167",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        534,
+        555
+      ],
+      "uncertain": false,
+      "x": 534.0,
+      "y": 555
+    },
+    {
+      "id": "168",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        87,
+        565
+      ],
+      "uncertain": false,
+      "x": 87.0,
+      "y": 565
+    },
+    {
+      "id": "169",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        633,
+        563
+      ],
+      "uncertain": false,
+      "x": 633.0,
+      "y": 563
+    },
+    {
+      "id": "170",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        87,
+        650
+      ],
+      "uncertain": false,
+      "x": 87.0,
+      "y": 650
+    },
+    {
+      "id": "171",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        140,
+        775
+      ],
+      "uncertain": false,
+      "x": 140.0,
+      "y": 775
+    },
+    {
+      "id": "172",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        326,
+        775
+      ],
+      "uncertain": false,
+      "x": 326.0,
+      "y": 775
+    },
+    {
+      "id": "173",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        252,
+        863
+      ],
+      "uncertain": false,
+      "x": 252.0,
+      "y": 863
+    },
+    {
+      "id": "174",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        325,
+        674
+      ],
+      "uncertain": false,
+      "x": 325.0,
+      "y": 674
+    },
+    {
+      "id": "175",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        511,
+        691
+      ],
+      "uncertain": false,
+      "x": 511.0,
+      "y": 691
+    },
+    {
+      "id": "176",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        612,
+        691
+      ],
+      "uncertain": false,
+      "x": 612.0,
+      "y": 691
+    },
+    {
+      "id": "177",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        187,
+        565
+      ],
+      "uncertain": false,
+      "x": 187.0,
+      "y": 565
+    },
+    {
+      "id": "178",
+      "section": "left",
+      "source": "l2.bmp",
+      "source_xy": [
+        184,
+        654
+      ],
+      "uncertain": false,
+      "x": 184.0,
+      "y": 654
+    },
+    {
+      "id": "409",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        633,
+        127
+      ],
+      "uncertain": false,
+      "x": 2569.3,
+      "y": 133.3
+    },
+    {
+      "id": "410",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        745,
+        131
+      ],
+      "uncertain": false,
+      "x": 2686.9,
+      "y": 137.5
+    },
+    {
+      "id": "411",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        649,
+        486
+      ],
+      "uncertain": false,
+      "x": 2586.1,
+      "y": 510.0
+    },
+    {
+      "id": "412",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        592,
+        595
+      ],
+      "uncertain": false,
+      "x": 2526.3,
+      "y": 624.4
+    },
+    {
+      "id": "413",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        134,
+        852
+      ],
+      "uncertain": false,
+      "x": 2045.6,
+      "y": 894.2
+    },
+    {
+      "id": "414",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        252,
+        856
+      ],
+      "uncertain": false,
+      "x": 2169.5,
+      "y": 898.3
+    },
+    {
+      "id": "415",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        239,
+        726
+      ],
+      "uncertain": false,
+      "x": 2155.8,
+      "y": 761.9
+    },
+    {
+      "id": "416",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        112,
+        730
+      ],
+      "uncertain": false,
+      "x": 2022.5,
+      "y": 766.1
+    },
+    {
+      "id": "417",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        858,
+        703
+      ],
+      "uncertain": false,
+      "x": 2805.4,
+      "y": 737.8
+    },
+    {
+      "id": "418",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        439,
+        708
+      ],
+      "uncertain": false,
+      "x": 2365.7,
+      "y": 743.0
+    },
+    {
+      "id": "419",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        776,
+        673
+      ],
+      "uncertain": false,
+      "x": 2719.4,
+      "y": 706.3
+    },
+    {
+      "id": "420",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        858,
+        565
+      ],
+      "uncertain": false,
+      "x": 2805.4,
+      "y": 593.0
+    },
+    {
+      "id": "421",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        354,
+        187
+      ],
+      "uncertain": false,
+      "x": 2276.5,
+      "y": 196.3
+    },
+    {
+      "id": "422",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        716,
+        236
+      ],
+      "uncertain": false,
+      "x": 2656.4,
+      "y": 247.7
+    },
+    {
+      "id": "423",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        469,
+        371
+      ],
+      "uncertain": false,
+      "x": 2397.2,
+      "y": 389.4
+    },
+    {
+      "id": "424",
+      "section": "right",
+      "source": "r2.PNG",
+      "source_xy": [
+        743,
+        331
+      ],
+      "uncertain": false,
+      "x": 2684.8,
+      "y": 347.4
+    }
+  ]
+}

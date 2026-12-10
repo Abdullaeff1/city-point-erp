@@ -37,9 +37,9 @@ def role_context(request):
     nav_flags = build_nav_flags(user) if user and user.is_authenticated else build_nav_flags(None)
 
     if user and user.is_authenticated and nav_flags.get("nav_residents"):
-        from apps.residents.models import ResidentCompany
+        from apps.residents.membership import current_resident_companies
 
-        resident_count = ResidentCompany.objects.filter(is_internal=False, is_archived=False).count()
+        resident_count = current_resident_companies().count()
 
     can_switch = False
     role_targets = []

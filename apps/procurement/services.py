@@ -22,6 +22,7 @@ from apps.procurement.models import (
     PRLine,
     PRSource,
     PRStatus,
+    ProcurementNumberSequence,
     PurchaseApprovalLimit,
     PurchaseOrder,
     PurchaseRequest,
@@ -149,16 +150,20 @@ def _mark_receipt_replay(po: PurchaseOrder) -> PurchaseOrder:
     return po
 
 
-def _next_code(prefix: str, model, field="code") -> str:
-    codes = model.objects.filter(**{f"{field}__startswith": f"{prefix}-"}).values_list(field, flat=True)
-    numbers = []
-    for code in codes:
-        try:
-            numbers.append(int(str(code).split("-")[1]))
-        except (IndexError, ValueError):
-            continue
-    nxt = (max(numbers) + 1) if numbers else 1001
-    return f"{prefix}-{nxt}"
+def _next_code(prefix: str, model) -> str:
+    """Allocate within the caller's document-creation transaction."""
+    sequence, created = ProcurementNumberSequence.objects.select_for_update().get_or_create(prefix=prefix)
+    if created:
+        existing = model.objects.filter(code__startswith=f"{prefix}-").values_list("code", flat=True)
+        numbers = (code.removeprefix(f"{prefix}-") for code in existing)
+        sequence.last_number = max((int(n) for n in numbers if n.isascii() and n.isdecimal()), default=1000)
+
+    number = sequence.last_number + 1
+    while model.objects.filter(code=f"{prefix}-{number}").exists():
+        number += 1
+    sequence.last_number = number
+    sequence.save(update_fields=["last_number"])
+    return f"{prefix}-{number}"
 
 
 class ProcurementService(Service):

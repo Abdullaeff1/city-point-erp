@@ -269,6 +269,25 @@ class IsolationAndCreateTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertFalse(Ticket.objects.filter(description="no company").exists())
 
+    def test_create_rejects_empty_description(self):
+        self.client.post(reverse("portal:choose_companies"), {"choice": str(self.c1.pk)})
+        sub = TicketSubcategory.objects.filter(is_active=True).first()
+        before = Ticket.objects.count()
+        resp = self.client.post(
+            reverse("portal:request_new"),
+            {
+                "ticket_type": "incident",
+                "category": sub.category_id,
+                "subcategory": sub.pk,
+                "description": "   ",
+                "space": self.space1.pk,
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Təsvir")
+        self.assertEqual(Ticket.objects.count(), before)
+        self.assertFalse(Ticket.objects.filter(description="").exists())
+
     def test_create_all_with_allowed_company(self):
         self.client.post(reverse("portal:choose_companies"), {"choice": "all"})
         sub = TicketSubcategory.objects.get(slug="electric", is_active=True)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import uuid
 from collections import defaultdict
 from datetime import date, datetime
 from typing import Iterable
@@ -12,7 +13,13 @@ from django.http import HttpResponse
 from django.utils import timezone
 from openpyxl import Workbook, load_workbook
 
-from apps.reception.models import GuestListImport, VisitorType
+from apps.reception.models import (
+    AZ_PLATE_RE,
+    VEHICLE_PLATE_MAX_LENGTH,
+    GuestListImport,
+    VisitorType,
+    normalize_vehicle_plate,
+)
 from apps.reception.services import pre_register_visit
 
 PREVIEW_SESSION_KEY = "guest_list_preview"
@@ -38,8 +45,38 @@ _HEADER_ALIASES = {
     "telefon": "phone",
     "phone": "phone",
     "tel": "phone",
+    # Vehicle plate (optional column). Headers are compared after _norm_header().
+    # Only explicit plate headers: a vehicle-related word alone ("Avtomobil markası",
+    # "Vehicle model") must NOT be taken as the plate column.
+    "avtomobil nomresi": "vehicle_plate",
+    "avtomobil no": "vehicle_plate",
+    "avtomobil №": "vehicle_plate",
+    "avtomobilin nomresi": "vehicle_plate",
+    "qeydiyyat nisani": "vehicle_plate",
+    "neqliyyat vasitesi": "vehicle_plate",
+    "avtoneqliyyat": "vehicle_plate",
+    "avtomobilin dovlet qeydiyyat nisani": "vehicle_plate",
+    "dovlet qeydiyyat nisani": "vehicle_plate",
+    "masin nomresi": "vehicle_plate",
+    "masinin nomresi": "vehicle_plate",
+    "nomre nisani": "vehicle_plate",
+    "dqn": "vehicle_plate",
+    "plate": "vehicle_plate",
+    "plate number": "vehicle_plate",
+    "license plate": "vehicle_plate",
+    "licence plate": "vehicle_plate",
+    "vehicle plate": "vehicle_plate",
+    "vehicle number": "vehicle_plate",
+    "car number": "vehicle_plate",
+    "car plate": "vehicle_plate",
+    # "N/V" = nəqliyyat vasitəsi (vehicle), as used in the reception pass lists.
+    "n v": "vehicle_plate",
+    "nv": "vehicle_plate",
+    "n v nomresi": "vehicle_plate",
+    "nv nomresi": "vehicle_plate",
+    "nv no": "vehicle_plate",
+    "n v no": "vehicle_plate",
 }
-
 
 def _norm_header(value) -> str:
     text = str(value or "").strip().replace("İ", "i").replace("I", "i")
@@ -90,6 +127,15 @@ def _cell_text(value) -> str:
     if isinstance(value, date):
         return value.isoformat()
     return str(value).strip()
+
+
+def _plate_text(value) -> str:
+    """Plate as text. A numeric Excel cell must not become ``123.0``; text keeps leading zeros."""
+    if isinstance(value, bool):
+        return ""
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return _cell_text(value)
 
 
 def parse_guest_date(value):
@@ -158,16 +204,47 @@ def _header_block_end(sheet, header_row: int, name_col: int) -> int:
     return end
 
 
+def _plate_column_by_content(table_rows: list[list], mapping: dict[int, str], start: int) -> int | None:
+    """When no header names the plate, pick the unmapped column that holds plate-shaped values.
+
+    Azerbaijani plates are 2 digits + 1-2 letters + 3 digits (10-YS-508, 77YH221, 77- YE-261).
+    The column must be mostly plates (>= 50% of its filled cells) to be taken.
+    """
+    width = max((len(row) for row in table_rows), default=0)
+    best, best_hits = None, 0
+    for index in range(width):
+        if index in mapping:
+            continue
+        values = [
+            _plate_text(row[index]) for row in table_rows[start:] if index < len(row) and _plate_text(row[index])
+        ]
+        hits = sum(1 for value in values if AZ_PLATE_RE.match(normalize_vehicle_plate(value)))
+        if hits and hits * 2 >= len(values) and hits > best_hits:
+            best, best_hits = index, hits
+    return best
+
+
 def _rows_from_mapped(table_rows: list[list], *, data_start: int | None = None) -> list[dict]:
     if not table_rows:
         return []
     header_index, mapping = _find_header(table_rows)
     start = header_index + 1 if data_start is None else data_start
+    if "vehicle_plate" not in mapping.values():
+        plate_col = _plate_column_by_content(table_rows, mapping, start)
+        if plate_col is not None:
+            mapping = {**mapping, plate_col: "vehicle_plate"}
     parsed = []
     for raw in table_rows[start:]:
         if not any(_cell_text(cell) for cell in raw):
             continue
-        item = {"first_name": "", "last_name": "", "company_name": "", "phone": "", "scheduled_for": None}
+        item = {
+            "first_name": "",
+            "last_name": "",
+            "company_name": "",
+            "phone": "",
+            "vehicle_plate": "",
+            "scheduled_for": None,
+        }
         for index, key in mapping.items():
             if index >= len(raw):
                 continue
@@ -184,6 +261,8 @@ def _rows_from_mapped(table_rows: list[list], *, data_start: int | None = None) 
                 item["company_name"] = _cell_text(value)
             elif key == "phone":
                 item["phone"] = _cell_text(value)
+            elif key == "vehicle_plate":
+                item["vehicle_plate"] = _plate_text(value)
             elif key == "date":
                 item["scheduled_for"] = parse_guest_date(value)
                 item["date_raw"] = _cell_text(value)
@@ -228,6 +307,7 @@ def parse_docx(file_obj) -> list[dict]:
                 "last_name": last,
                 "company_name": "",
                 "phone": "",
+                "vehicle_plate": "",
                 "scheduled_for": None,
             }
         )
@@ -257,6 +337,7 @@ def resolve_guest_rows(rows, *, companies, company_id=None, scheduled_for=None) 
             "first_name": (row.get("first_name") or "").strip(),
             "last_name": (row.get("last_name") or "").strip(),
             "phone": (row.get("phone") or "").strip(),
+            "vehicle_plate": normalize_vehicle_plate(row.get("vehicle_plate")),
             "company_id": None,
             "company_name": "",
             "note": "",
@@ -288,14 +369,19 @@ def resolve_guest_rows(rows, *, companies, company_id=None, scheduled_for=None) 
 
         if not item["first_name"]:
             item["error"] = item["error"] or "Ad boşdur."
+        if len(item["vehicle_plate"]) > VEHICLE_PLATE_MAX_LENGTH:
+            item["error"] = item["error"] or (
+                f"Avtomobil nömrəsi {VEHICLE_PLATE_MAX_LENGTH} simvoldan uzun ola bilməz."
+            )
         resolved.append(item)
     return resolved
 
 
 @transaction.atomic
-def commit_guest_list(rows, *, filename: str, actor=None) -> list[GuestListImport]:
+def commit_guest_list(rows, *, filename: str, actor=None, preview_id=None) -> list[GuestListImport]:
     """Create one import per company and date. Invalid rows are ignored."""
     valid = [row for row in rows if not row.get("error") and row.get("company_id") and row.get("scheduled_for")]
+    preview_id = preview_id or uuid.uuid4()
     grouped = defaultdict(list)
     for row in valid:
         grouped[(row["company_id"], row["scheduled_for"])].append(row)
@@ -307,17 +393,23 @@ def commit_guest_list(rows, *, filename: str, actor=None) -> list[GuestListImpor
         company.pk: company
         for company in ResidentCompany.objects.filter(pk__in=[key[0] for key in grouped])
     }
-    for (company_id, day_text), group_rows in grouped.items():
+    for (company_id, day_text), group_rows in sorted(grouped.items()):
         company = companies.get(company_id)
         if company is None:
             continue
         day = date.fromisoformat(day_text)
-        list_import = GuestListImport.objects.create(
+        list_import, new_group = GuestListImport.objects.get_or_create(
+            preview_id=preview_id,
             company=company,
             scheduled_for=day,
-            filename=(filename or "")[:255],
-            created_by=actor if getattr(actor, "is_authenticated", False) else None,
+            defaults={
+                "filename": (filename or "")[:255],
+                "created_by": actor if getattr(actor, "is_authenticated", False) else None,
+            },
         )
+        created.append(list_import)
+        if not new_group:
+            continue
         for row in group_rows:
             visit = pre_register_visit(
                 company=company,
@@ -327,11 +419,11 @@ def commit_guest_list(rows, *, filename: str, actor=None) -> list[GuestListImpor
                 scheduled_for=day,
                 visit_type=guest_type,
                 portal_user=actor if getattr(actor, "is_authenticated", False) else None,
+                vehicle_plate=row.get("vehicle_plate") or "",
             )
             visit.list_import = list_import
             visit.notes = (row.get("note") or "")[:500]
             visit.save(update_fields=["list_import", "notes"])
-        created.append(list_import)
     return created
 
 
@@ -339,8 +431,12 @@ def guest_list_template_response() -> HttpResponse:
     workbook = Workbook()
     sheet = workbook.active
     sheet.title = "Qonaqlar"
-    sheet.append(["Ad", "Soyad", "Şirkət", "Tarix", "Telefon"])
-    sheet.append(["Aysel", "Məmmədova", "ASBC", timezone.localdate().strftime("%d.%m.%Y"), ""])
+    sheet.append(["Ad", "Soyad", "Şirkət", "Tarix", "Telefon", "Avtomobil nömrəsi"])
+    sheet.append(["Aysel", "Məmmədova", "ASBC", timezone.localdate().strftime("%d.%m.%Y"), "", "10-YS-508"])
+    # Text format: a plate typed later (e.g. 0012) keeps its leading zeros in Excel.
+    for row in sheet.iter_rows(min_row=2, min_col=6, max_col=6, max_row=500):
+        row[0].number_format = "@"
+    sheet.column_dimensions["F"].width = 20
     buffer = io.BytesIO()
     workbook.save(buffer)
     response = HttpResponse(

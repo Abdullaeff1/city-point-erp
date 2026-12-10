@@ -201,6 +201,15 @@
               {% if form.guest_card_number.help_text %}<span class="cp-meta" style="display:block;font-size:12px;">{{ form.guest_card_number.help_text }}</span>{% endif %}
               {{ form.guest_card_number.errors }}
             </label>
+            <label class="cp-meta" style="display:flex;align-items:center;gap:8px;margin-top:2px;">
+              {{ form.arrived_by_vehicle }} {{ form.arrived_by_vehicle.label }}
+            </label>
+            <label id="walk-in-vehicle-wrap" hidden>
+              <span class="cp-meta">{{ form.vehicle_plate.label }}</span>
+              <div class="mt-1">{{ form.vehicle_plate }}</div>
+              {% if form.vehicle_plate.help_text %}<span class="cp-meta" style="display:block;font-size:12px;">{{ form.vehicle_plate.help_text }}</span>{% endif %}
+              {{ form.vehicle_plate.errors }}
+            </label>
             <label><span class="cp-meta">{{ form.notes.label }}</span><div class="mt-1">{{ form.notes }}</div></label>
             <button class="cp-btn walk-in-submit" type="submit">{% translate "GİRİŞİ QEYD ET" %}</button>
           </form>
@@ -219,6 +228,7 @@
     <li class="empty-pad" style="padding:8px 0;">
       <strong>{{ row.first_name }} {{ row.last_name }}</strong>
       <span class="cp-meta"> · {{ row.company_name|default:"—" }}{% if row.note %} · {% translate "Qeyd" %}: {{ row.note }}{% endif %}{% if row.scheduled_for %} · {{ row.scheduled_for }}{% endif %}</span>
+      {% if row.vehicle_plate %}<span class="cp-meta" style="white-space:nowrap;"> · {% translate "Avtomobil №" %}: <span class="cp-code" data-preview-plate>{{ row.vehicle_plate }}</span></span>{% endif %}
       {% if row.error %}<div class="cp-meta" style="color:var(--cp-danger);">{{ row.error }}</div>{% endif %}
     </li>
     {% endfor %}
@@ -236,12 +246,34 @@
   <div class="cp-card p-card">
     <div class="cp-section">{{ item.company.name }}</div>
     <p class="cp-meta mt-2">{{ item.scheduled_for|date:"d.m.Y" }} · {{ item.guest_count }} {% translate "nəfər" %} · {{ item.waiting_count }} {% translate "gözləyir" %}{% if item.filename %} · {{ item.filename }}{% endif %}</p>
-    {% if can_check_in and item.waiting_count and item.scheduled_for <= today %}
-    <form method="post" action="{% url 'erp:reception_guest_list_check_in' item.pk %}" class="mt-3">
-      {% csrf_token %}
-      <button class="cp-btn" type="submit">{% translate "Hamısını giriş et" %}</button>
-    </form>
-    {% elif item.waiting_count %}
+    {% if can_check_in and item.waiting_count and item.scheduled_for <= today or can_cancel_visit and item.waiting_count %}
+    <div class="flex gap-2 mt-3" style="flex-wrap:wrap;align-items:center;" data-guest-list-actions="{{ item.pk }}">
+      {% if can_check_in and item.waiting_count and item.scheduled_for <= today %}
+      <form method="post" action="{% url 'erp:reception_guest_list_check_in' item.pk %}">
+        {% csrf_token %}
+        <button class="cp-btn" type="submit">{% translate "Hamısını giriş et" %}</button>
+      </form>
+      {% endif %}
+      {% if can_cancel_visit and item.waiting_count %}
+      <button class="cp-btn-ghost" type="button" data-open-dialog="guest-list-cancel-{{ item.pk }}" onclick="document.getElementById('guest-list-cancel-{{ item.pk }}').showModal()">{% translate "Ləğv et" %}</button>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% if can_cancel_visit and item.waiting_count %}
+    <dialog id="guest-list-cancel-{{ item.pk }}" class="cp-card p-card" style="max-width:440px;" aria-labelledby="guest-list-cancel-title-{{ item.pk }}">
+      <form method="post" action="{% url 'erp:reception_guest_list_cancel_pending' item.pk %}">
+        {% csrf_token %}
+        <p id="guest-list-cancel-title-{{ item.pk }}" style="font-weight:600;margin:0;">{% blocktranslate with n=item.waiting_count %}Bu qrupda giriş edilməmiş {{ n }} qonaq jurnaldan silinsin?{% endblocktranslate %}</p>
+        <p class="cp-meta mt-2">{{ item.company.name }} · {{ item.scheduled_for|date:"d.m.Y" }}{% if item.filename %} · {{ item.filename }}{% endif %}</p>
+        <p class="cp-meta mt-2">{% translate "Artıq giriş edənlər və çıxış edənlər saxlanılır." %}</p>
+        <div class="flex gap-2 mt-3">
+          <button class="cp-btn" type="submit">{% translate "Jurnaldan sil" %}</button>
+          <button class="cp-btn-ghost" type="button" onclick="this.closest('dialog').close()">{% translate "Geri qayıt" %}</button>
+        </div>
+      </form>
+    </dialog>
+    {% endif %}
+    {% if item.waiting_count and not can_check_in or item.waiting_count and item.scheduled_for > today %}
     <p class="cp-meta mt-2">{% translate "Giriş gəliş günü bir düymə ilə təsdiqlənir. Vəsiqə alınmır." %}</p>
     {% endif %}
   </div>
@@ -307,6 +339,17 @@
           {{ visits|length }} {% translate "qonaq" %}{% if not journal_single_day %} · {{ export_from|date:"d.m.Y" }} – {{ export_to|date:"d.m.Y" }}{% endif %}
         {% endif %}
       </p>
+      {% if focus_visit %}
+      <p class="cp-meta mt-2" data-focus-visit="{{ focus_visit.pk }}">
+        {% if focus_visit_resolved %}
+          {% blocktranslate with name=focus_visit.guest.display_name %}Xəbərdarlıq bağlanmış ziyarətə aiddir: {{ name }}{% endblocktranslate %}
+        {% else %}
+          {% blocktranslate with name=focus_visit.guest.display_name %}Xəbərdarlıq bu ziyarətə aiddir: {{ name }}{% endblocktranslate %}
+        {% endif %}
+      </p>
+      {% elif focus_visit_missing %}
+      <p class="cp-meta mt-2">{% translate "Bu xəbərdarlıqdakı ziyarət tapılmadı." %}</p>
+      {% endif %}
     </div>
     {% if export_preset == 'today' %}
     <form method="get" class="flex gap-2" style="flex-wrap:wrap;align-items:end;margin:0;">
@@ -339,7 +382,7 @@
         <th>{% translate "Giriş" %}</th>
         <th>{% translate "Çıxış" %}</th>
         <th>{% translate "Vəsiqə" %}</th>
-        <th>{% translate "Access" %}</th>
+        <th>{% translate "Avtomobil №" %}</th>
         <th>{% translate "Qeyd" %}</th>
         <th>{% translate "Status" %}</th>
         <th></th>
@@ -347,7 +390,7 @@
     </thead>
     <tbody>
       {% for v in visits %}
-      <tr class="is-clickable" data-guest-detail="{{ v.pk }}">
+      <tr class="is-clickable{% if focus_visit_id == v.pk %} is-alert-focus{% endif %}" data-guest-detail="{{ v.pk }}" id="visit-row-{{ v.pk }}">
         {% if show_visit_date %}<td class="cp-cell-clip" title="{{ v.scheduled_for|date:'d.m.Y' }}">{{ v.scheduled_for|date:"d.m.Y" }}</td>{% endif %}
         <td class="guest-name cp-cell-clip" title="{{ v.guest.display_name }}">{{ v.guest.display_name }}</td>
         <td class="cp-code cp-cell-clip" title="{% if can_sensitive %}{{ v.guest.fin_code|default:'—' }}{% else %}{{ v.guest.fin_code|mask_fin_filter }}{% endif %}">{% if can_sensitive %}{{ v.guest.fin_code|default:"—" }}{% else %}{{ v.guest.fin_code|mask_fin_filter }}{% endif %}</td>
@@ -355,13 +398,13 @@
         <td class="cp-cell-clip" title="{{ v.host.full_name|default:'—' }}">{{ v.host.full_name|default:"—" }}</td>
         <td class="cp-cell-clip" title="{{ v.visit_type.name|default:'—' }}">{{ v.visit_type.name|default:"—" }}</td>
         <td class="cp-cell-clip" title="{{ v.check_in_at|date:'H:i'|default:'—' }}">{{ v.check_in_at|date:"H:i"|default:"—" }}</td>
-        <td class="cp-cell-clip" title="{{ v.check_out_at|date:'H:i'|default:'—' }}">
-          {% if v.check_out_at %}{{ v.check_out_at|date:"H:i" }}{% else %}—{% endif %}
+        <td>
+          {% include "partials/guest_checkout_times.html" with v=v time_format="H:i" %}
         </td>
         <td class="cp-cell-clip" title="{% if v.status == 'return_pending' %}{% translate 'Çıxış var; vəsiqə hələ Reception-dadır' %}{% else %}{{ v.id_document_label }}{% endif %}">
           {% if v.status == "return_pending" %}{% translate "Çıxış · vəsiqə gözləyir" %}{% else %}{{ v.id_document_label }}{% endif %}
         </td>
-        <td class="cp-cell-clip" title="{% if v.visitor_access %}{% if v.visitor_access.credential %}{{ v.visitor_access.credential }} · {% endif %}{{ v.visitor_access.get_status_display }}{% else %}—{% endif %}">{% if v.visitor_access %}{% if v.visitor_access.credential %}<span class="cp-code">{{ v.visitor_access.credential }}</span> · {% endif %}{{ v.visitor_access.get_status_display }}{% else %}—{% endif %}</td>
+        <td class="cp-code cp-cell-clip" data-col="vehicle-plate" title="{{ v.vehicle_plate|default:'—' }}">{{ v.vehicle_plate|default:"—" }}</td>
         <td class="cp-meta cp-note-cell cp-cell-clip"{% if v.notes %} title="{{ v.notes }}"{% else %} title="—"{% endif %}>{% if v.notes %}<span class="cp-note-text">{{ v.notes }}</span>{% else %}—{% endif %}</td>
         <td class="cp-cell-clip" title="{{ v.get_status_display }}">{% include "partials/status_badge.html" with value=v.status label=v.get_status_display %}</td>
         <td class="journal-actions">
@@ -431,6 +474,7 @@
           <dt>{% translate "Seriya nömrəsi" %}</dt>
           <dd class="cp-code">{% if can_sensitive %}{{ v.guest.fin_code|default:"—" }}{% else %}{{ v.guest.fin_code|mask_fin_filter }}{% endif %}</dd>
         </div>
+        <div><dt>{% translate "Avtomobil nömrəsi" %}</dt><dd class="cp-code">{{ v.vehicle_plate|default:"—" }}</dd></div>
         <div><dt>{% translate "Ad" %}</dt><dd>{{ v.guest.first_name|default:"—" }}</dd></div>
         <div><dt>{% translate "Soyad" %}</dt><dd>{{ v.guest.last_name|default:"—" }}</dd></div>
         <div><dt>{% translate "Şirkət" %}</dt><dd>{{ v.company.name }}</dd></div>
@@ -446,6 +490,11 @@
         <div>
           <dt>{% translate "Qonaq kartı №" %}</dt>
           <dd class="cp-code">{% if v.visitor_access and v.visitor_access.credential %}{{ v.visitor_access.credential }}{% else %}—{% endif %}</dd>
+        </div>
+        <div><dt>{% translate "Giriş" %}</dt><dd>{{ v.check_in_at|date:"H:i"|default:"—" }}</dd></div>
+        <div>
+          <dt>{% translate "Çıxış" %}</dt>
+          <dd>{% include "partials/guest_checkout_times.html" with v=v time_format="H:i" %}</dd>
         </div>
         <div><dt>{% translate "Qeyd" %}</dt><dd>{{ v.notes|default:"—" }}</dd></div>
       </dl>
@@ -502,6 +551,14 @@
       <label id="edit-card-wrap">
         <span class="cp-meta">{% translate "Qonaq kartı № (istəyə bağlı)" %}</span>
         <input class="cp-input mt-1" id="edit-card" name="guest_card_number" autocomplete="off">
+      </label>
+      <label class="cp-meta" style="display:flex;align-items:center;gap:8px;">
+        <input type="checkbox" id="edit-vehicle" name="arrived_by_vehicle">
+        {% translate "Avtomobillə gəlib" %}
+      </label>
+      <label id="edit-vehicle-wrap" hidden>
+        <span class="cp-meta">{% translate "Avtomobilin dövlət qeydiyyat nişanı" %}</span>
+        <input class="cp-input mt-1" id="edit-vehicle-plate" name="vehicle_plate" maxlength="32" autocomplete="off" placeholder="10-YS-508">
       </label>
       <label>
         <span class="cp-meta">{% translate "Qeyd" %}</span>
@@ -811,6 +868,22 @@
     syncWalkInCardField();
   }
 
+  function bindVehicleToggle(cb, wrap, input) {
+    if (!cb || !wrap || !input) return;
+    function sync() {
+      wrap.hidden = !cb.checked;
+      if (!cb.checked) input.value = "";
+    }
+    cb.addEventListener("change", sync);
+    sync();
+    return sync;
+  }
+  bindVehicleToggle(
+    document.getElementById("id_arrived_by_vehicle"),
+    document.getElementById("walk-in-vehicle-wrap"),
+    document.getElementById("id_vehicle_plate")
+  );
+
   document.querySelectorAll(".js-id-held").forEach((cb) => {
     const form = cb.closest("form");
     const wrap = form && form.querySelector(".js-card-wrap");
@@ -962,6 +1035,9 @@
       document.getElementById("edit-visit-type").value = record.visit_type_id ? String(record.visit_type_id) : "";
       document.getElementById("edit-held").checked = !!record.id_document_held;
       document.getElementById("edit-card").value = record.guest_card_number || "";
+      document.getElementById("edit-vehicle-plate").value = record.vehicle_plate || "";
+      document.getElementById("edit-vehicle").checked = !!record.vehicle_plate;
+      document.getElementById("edit-vehicle-wrap").hidden = !record.vehicle_plate;
       document.getElementById("edit-notes").value = record.notes || "";
       fillEditHosts(record.company_id, record.host_id);
       syncEditRules();
@@ -985,6 +1061,15 @@
   const editCompany = document.getElementById("edit-company");
   const editType = document.getElementById("edit-visit-type");
   const editHeld = document.getElementById("edit-held");
+  const editVehicle = document.getElementById("edit-vehicle");
+  if (editVehicle) {
+    editVehicle.addEventListener("change", function () {
+      const wrap = document.getElementById("edit-vehicle-wrap");
+      const plate = document.getElementById("edit-vehicle-plate");
+      if (wrap) wrap.hidden = !editVehicle.checked;
+      if (plate && !editVehicle.checked) plate.value = "";
+    });
+  }
   if (editCompany) {
     editCompany.addEventListener("change", function () {
       fillEditHosts(editCompany.value, "");
@@ -1007,6 +1092,15 @@
     guestDialog.addEventListener("click", function (e) {
       if (e.target === guestDialog && guestDialog.close) guestDialog.close();
     });
+  }
+  const focusVisitId = new URLSearchParams(window.location.search).get("visit");
+  if (focusVisitId) {
+    const focusRow = document.querySelector('tr[data-guest-detail="' + focusVisitId + '"]');
+    if (focusRow) {
+      focusRow.classList.add("is-alert-focus");
+      focusRow.scrollIntoView({ block: "center", behavior: "smooth" });
+      openGuestDetail(focusVisitId);
+    }
   }
 
   setInterval(() => {

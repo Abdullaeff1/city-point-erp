@@ -1,7 +1,8 @@
 :root {
-  --cp-primary: #123B68;
-  --cp-primary-dark: #0C2745;
-  --cp-primary-soft: #EAF2F8;
+  /* Defaults; cp-theme.css (loaded after) is the shared SoT for blue/gold. */
+  --cp-primary: #353591;
+  --cp-primary-dark: #2a2a74;
+  --cp-primary-soft: #e8e8f6;
   --cp-soft: #EAF2F8;
   --cp-background: #F5F6F7;
   --cp-bg: #F5F6F7;
@@ -10,7 +11,7 @@
   --cp-text-muted: #6B7C8F;
   --cp-muted: #6B7C8F;
   --cp-border: #DDE5EC;
-  --cp-accent: #C8A76B;
+  --cp-accent: #C6A15B;
   --cp-success: #2E8B68;
   --cp-warning: #D9822B;
   --cp-danger: #C94A4A;
@@ -707,6 +708,19 @@ a.cp-card-link:hover { text-decoration: none; box-shadow: 0 2px 10px rgba(12, 39
 .cp-table tbody tr:last-child { border-bottom: 0; }
 .cp-table tbody tr.is-clickable { cursor: pointer; }
 .cp-table tbody tr.is-clickable:hover { background: rgba(15, 23, 42, 0.03); }
+.cp-table tbody tr.is-alert-focus {
+  background: rgba(37, 99, 235, 0.08);
+  box-shadow: inset 3px 0 0 var(--cp-primary, #2563eb);
+}
+.cp-checkout-times {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.25;
+  font-size: 13px;
+  white-space: normal;
+}
+.cp-checkout-times .cp-meta { font-size: 11px; }
 .journal-actions { cursor: default; }
 dialog.guest-detail {
   border: 0;
@@ -1286,6 +1300,100 @@ dialog.announcement-dialog[open] {
 .wo-issue:first-of-type { border-top: 0; padding-top: 0; }
 @media (max-width: 900px) {
   .wo-split { grid-template-columns: 1fr; }
+}
+
+.patrol-list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+.patrol-list-toolbar__hint {
+  margin: 0;
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.patrol-list-toolbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.patrol-list-create {
+  width: auto;
+  white-space: nowrap;
+}
+.patrol-delete-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--cp-border);
+  border-radius: 12px;
+  background: var(--cp-surface);
+  box-shadow: var(--cp-shadow-sm, 0 1px 2px rgba(28, 36, 55, 0.05));
+}
+.patrol-delete-group__field {
+  margin: 0;
+  min-width: 0;
+}
+.patrol-delete-group .cp-input {
+  width: auto;
+  min-width: 11.5rem;
+  max-width: min(18rem, 70vw);
+  margin: 0;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--cp-input-bg, var(--cp-surface));
+}
+.patrol-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--cp-danger) 42%, var(--cp-border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--cp-danger) 10%, var(--cp-surface));
+  color: var(--cp-danger);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.patrol-delete-btn:hover {
+  background: color-mix(in srgb, var(--cp-danger) 16%, var(--cp-surface));
+  border-color: var(--cp-danger);
+  color: var(--cp-danger);
+}
+.patrol-delete-btn:focus-visible {
+  outline: 2px solid var(--cp-danger);
+  outline-offset: 2px;
+}
+html[data-theme="dark"] .patrol-delete-group {
+  background: var(--cp-surface);
+}
+html[data-theme="dark"] .patrol-delete-btn {
+  background: color-mix(in srgb, var(--cp-danger) 18%, var(--cp-surface));
+}
+@media (max-width: 640px) {
+  .patrol-list-toolbar__actions,
+  .patrol-delete-group {
+    width: 100%;
+  }
+  .patrol-list-create,
+  .patrol-delete-group__field,
+  .patrol-delete-group .cp-input,
+  .patrol-delete-btn {
+    width: 100%;
+  }
 }
 
 .patrol-doc-title { font-size: 18px; margin: 0 0 8px; }

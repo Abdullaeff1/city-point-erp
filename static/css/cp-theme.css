@@ -31,17 +31,31 @@
 }
 
 :root {
-  /* Shared City Point palette — approved Supply / Təchizat reference */
+  /* Shared City Point palette — blue + gold refresh (2026-12)
+     Official website brandbook (citypoint-web globals.css / logo.svg):
+       navy #353591 · teal #4CAFA7 · amber #F07D2D · cream #F0E1C8 · stone #737878
+     No separate official gold in brandbook/logo — amber is orange.
+     ERP gold #C6A15B is the documented ERP-specific choice for hierarchy accents. */
   --cp-font: "Noto Sans", "Segoe UI", system-ui, sans-serif;
 
+  --cp-brand-navy: #353591;
+  --cp-brand-navy-deep: #2a2a74;
+  --cp-brand-cream: #f0e1c8;
+  --cp-brand-amber: #f07d2d; /* brandbook orange — not ERP gold */
+  --cp-brand-gold: #c6a15b;
+  --cp-brand-gold-pale: #f4ecd9; /* selection / soft gold surface */
+  --cp-brand-gold-deep: #8b6f35; /* small gold details on light UI */
+
+  /* Sidebar stays deep ERP navy; website blue appears on active/interactive */
   --cp-sidebar-bg: #1c2437;
-  --cp-sidebar-active-bg: #364258;
-  --cp-sidebar-hover: rgba(255, 255, 255, 0.08);
+  --cp-sidebar-active-bg: #353591;
+  --cp-sidebar-hover: rgba(255, 255, 255, 0.1);
   --cp-sidebar-text: #e8edf4;
   --cp-sidebar-muted: #9aa8bc;
   --cp-sidebar-border: rgba(255, 255, 255, 0.08);
   --cp-sidebar-active: #ffffff;
-  --cp-brand-kicker: #c5d0de;
+  --cp-sidebar-active-indicator: var(--cp-brand-gold);
+  --cp-brand-kicker: #c6a15b;
   --cp-brand-title: #ffffff;
 
   --cp-bg: #f5f6f8;
@@ -50,20 +64,23 @@
   --cp-header-bg: #ffffff;
   --cp-input-bg: #ffffff;
   --cp-table-head: #f0f2f5;
+  --cp-selection-bg: var(--cp-brand-gold-pale);
 
-  --cp-primary: #29354b;
-  --cp-primary-dark: #1a2332;
-  --cp-primary-soft: #e8ecf1;
-  --cp-soft: #e8ecf1;
+  --cp-primary: #353591;
+  --cp-primary-dark: #2a2a74;
+  --cp-primary-soft: #e8e8f6;
+  --cp-soft: #e8e8f6;
   --cp-text: #1a2332;
-  --cp-text-muted: #6b7c8f;
-  --cp-muted: #6b7c8f;
+  --cp-text-muted: #5c6b7e;
+  --cp-muted: #5c6b7e;
   --cp-border: #e2e6ec;
-  --cp-link: #4a5a70;
-  --cp-focus-ring: rgba(100, 147, 129, 0.45);
+  --cp-link: #353591;
+  --cp-focus-ring: rgba(53, 53, 145, 0.42);
 
-  --cp-accent: #7b90a3;
-  --cp-kpi-neutral: #7b90a3;
+  /* Gold = high-priority accent CTA only; not a finance/status signal */
+  --cp-accent: #c6a15b;
+  --cp-accent-ink: #1a2332;
+  --cp-kpi-neutral: #5c6b9e;
   --cp-kpi-positive: #61907e;
   --cp-kpi-waiting: #b19862;
   --cp-kpi-risk: #a36f62;
@@ -71,10 +88,10 @@
   --cp-success: #61907e;
   --cp-warning: #b19862;
   --cp-danger: #a36f62;
-  --cp-info: #7b90a3;
+  --cp-info: #5c6b9e;
   --cp-accepted: #807a9c;
 
-  --cp-progress-fill: #649381;
+  --cp-progress-fill: #353591;
   --cp-progress-track: #eaeef1;
   --cp-badge-ok-bg: #e0f0e6;
   --cp-badge-ok-fg: #2f5d48;
@@ -86,12 +103,12 @@
   --cp-badge-approval-fg: #4f4a66;
 
   /* Chart / series (interface chrome; preserve series meaning in markup) */
-  --cp-series-1: #7b90a3;
+  --cp-series-1: #353591;
   --cp-series-2: #61907e;
-  --cp-series-3: #b19862;
+  --cp-series-3: #c6a15b;
   --cp-series-4: #a36f62;
   --cp-series-5: #807a9c;
-  --cp-series-6: #649381;
+  --cp-series-6: #4cafa7;
 
   --cp-shadow: 0 1px 2px rgba(28, 36, 55, 0.04), 0 6px 18px rgba(28, 36, 55, 0.04);
   --cp-shadow-sm: 0 1px 2px rgba(28, 36, 55, 0.05);
@@ -103,12 +120,12 @@
   /* Compatibility aliases used by role shells / templates */
   --crm-accent: var(--cp-primary);
   --crm-accent-soft: var(--cp-primary-soft);
-  --crm-accent-hover: #364258;
-  --mgmt-accent: var(--cp-accent);
-  --mgmt-accent-soft: rgba(123, 144, 163, 0.18);
+  --crm-accent-hover: var(--cp-brand-navy-deep);
+  --mgmt-accent: var(--cp-brand-gold);
+  --mgmt-accent-soft: rgba(198, 161, 91, 0.18);
   --erp-ink: var(--cp-text);
   --erp-muted: var(--cp-text-muted);
-  --erp-blue: var(--cp-kpi-neutral);
+  --erp-blue: var(--cp-brand-navy);
 }
 
 html[data-theme="dark"] {
@@ -118,24 +135,30 @@ html[data-theme="dark"] {
   --cp-header-bg: #171e2c;
   --cp-input-bg: #1c2437;
   --cp-table-head: #1c2437;
+  --cp-selection-bg: #2f2a1c;
   --cp-text: #e8edf4;
   --cp-text-muted: #9aa8bc;
   --cp-muted: #9aa8bc;
   --cp-border: #2a3348;
-  --cp-link: #b7c3d4;
-  --cp-primary: #8fa3bc;
+  --cp-link: #b8b8e8;
+  --cp-primary: #6e6ec4;
   --cp-primary-dark: #e8edf4;
-  --cp-primary-soft: #243044;
-  --cp-soft: #243044;
-  --cp-accent: #9aa8bc;
+  --cp-primary-soft: #24244a;
+  --cp-soft: #24244a;
+  --cp-accent: #c6a15b;
+  --cp-accent-ink: #141414;
   --cp-sidebar-bg: #151b29;
   --cp-sidebar-border: rgba(255, 255, 255, 0.08);
   --cp-sidebar-text: #e8edf4;
   --cp-sidebar-muted: #9aa8bc;
-  --cp-sidebar-hover: rgba(255, 255, 255, 0.08);
-  --cp-sidebar-active-bg: #364258;
+  --cp-sidebar-hover: rgba(255, 255, 255, 0.1);
+  --cp-sidebar-active-bg: #353591;
   --cp-sidebar-active: #ffffff;
+  --cp-sidebar-active-indicator: #e0c688;
+  --cp-brand-kicker: #e0c688;
+  --cp-progress-fill: #6e6ec4;
   --cp-progress-track: #243044;
+  --cp-focus-ring: rgba(198, 161, 91, 0.55);
   --cp-badge-ok-bg: #1e3a30;
   --cp-badge-ok-fg: #a7d4bc;
   --cp-badge-overdue-bg: #3a2420;
@@ -148,8 +171,8 @@ html[data-theme="dark"] {
   --cp-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
   --crm-accent: var(--cp-primary);
   --crm-accent-soft: var(--cp-primary-soft);
-  --mgmt-accent: var(--cp-accent);
-  --mgmt-accent-soft: rgba(154, 168, 188, 0.2);
+  --mgmt-accent: var(--cp-brand-gold);
+  --mgmt-accent-soft: rgba(198, 161, 91, 0.22);
   color-scheme: dark;
 }
 
@@ -246,6 +269,7 @@ html[lang="az"] .cp-nav-label {
 .cp-nav a,
 .cp-nav-menu > .cp-nav-summary,
 .cp-nav-role-btn {
+  position: relative;
   color: var(--cp-sidebar-text) !important;
   border-radius: 10px;
   border-left-color: transparent !important;
@@ -267,14 +291,21 @@ html[lang="az"] .cp-nav-label {
   background: var(--cp-sidebar-active-bg) !important;
   color: var(--cp-sidebar-active) !important;
   font-weight: 650;
-  /* Filled active row — no gold/blue stripe */
   box-shadow: none !important;
 }
 
+/* Restrained gold indicator — only the current destination */
 .cp-nav a.is-active::before,
 .cp-nav-menu > .cp-nav-summary.is-active::before {
-  display: none !important;
-  content: none !important;
+  display: block !important;
+  content: "" !important;
+  position: absolute;
+  left: 0;
+  top: 20%;
+  bottom: 20%;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--cp-sidebar-active-indicator);
 }
 
 .cp-nav a:focus-visible,
@@ -282,7 +313,7 @@ html[lang="az"] .cp-nav-label {
 .cp-nav-role-btn:focus-visible,
 .erp-menu-toggle:focus-visible,
 .cp-mgmt-toggle:focus-visible {
-  outline: 2px solid var(--cp-progress-fill);
+  outline: 2px solid var(--cp-brand-gold);
   outline-offset: 2px;
 }
 
@@ -317,7 +348,7 @@ html[lang="az"] .cp-nav-label {
   background: rgba(255, 255, 255, 0.1) !important;
   color: #e8edf4 !important;
   font-weight: 700;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(198, 161, 91, 0.55);
 }
 
 .cp-user-bar .cp-btn-ghost {
@@ -431,12 +462,49 @@ textarea.cp-input {
   font-weight: 650;
 }
 .cp-btn:hover {
-  filter: brightness(1.08);
+  background: var(--cp-primary-dark);
+  border-color: var(--cp-primary-dark);
+  filter: none;
   color: #ffffff;
+}
+.cp-btn:active {
+  filter: brightness(0.92);
+}
+.cp-btn:focus-visible {
+  outline: 2px solid var(--cp-brand-gold);
+  outline-offset: 2px;
 }
 .cp-btn:disabled,
 .cp-btn.is-disabled,
 button.cp-btn:disabled {
+  opacity: 0.45;
+  filter: none;
+  cursor: not-allowed;
+}
+
+/* High-priority CTA — solid gold, dark text (contrast ≥ 4.5:1 on #C6A15B) */
+.cp-btn-accent {
+  width: auto;
+  background: var(--cp-accent) !important;
+  color: var(--cp-accent-ink) !important;
+  border: 1px solid var(--cp-brand-gold-deep) !important;
+  box-shadow: var(--cp-shadow-sm);
+  font-weight: 700;
+}
+.cp-btn-accent:hover {
+  filter: brightness(1.05);
+  color: var(--cp-accent-ink) !important;
+  text-decoration: none;
+}
+.cp-btn-accent:active {
+  filter: brightness(0.95);
+}
+.cp-btn-accent:focus-visible {
+  outline: 2px solid var(--cp-brand-navy);
+  outline-offset: 2px;
+}
+.cp-btn-accent:disabled,
+.cp-btn-accent.is-disabled {
   opacity: 0.45;
   filter: none;
   cursor: not-allowed;
@@ -452,8 +520,8 @@ button.cp-btn:disabled {
 
 .cp-btn.soft:hover,
 .cp-btn-ghost:hover {
-  background: #eef1f4;
-  color: var(--cp-text);
+  background: var(--cp-primary-soft);
+  color: var(--cp-primary);
   filter: none;
 }
 html[data-theme="dark"] .cp-btn.soft:hover,
@@ -466,6 +534,21 @@ html[data-theme="dark"] .cp-btn-ghost:hover {
   background: var(--cp-danger);
   border-color: var(--cp-danger);
   color: #fff;
+}
+
+/* Dense tables / desks: selection is pale gold, not a status color */
+.cp-table tr.is-selected td,
+.cp-table tr.is-selected th {
+  background: var(--cp-selection-bg);
+}
+
+.cp-content a:not(.cp-btn):not(.cp-btn-accent):not(.cp-btn-ghost):not(.badge):not(.erp-metric):not(.crm-kpi-card):not(.mgmt-module-card) {
+  color: var(--cp-link);
+  font-weight: 600;
+}
+.cp-content a:not(.cp-btn):not(.cp-btn-accent):not(.cp-btn-ghost):focus-visible {
+  outline: 2px solid var(--cp-brand-gold);
+  outline-offset: 2px;
 }
 
 .cp-table {
@@ -598,7 +681,7 @@ a.crm-kpi-card {
 a.erp-metric:hover,
 a.crm-kpi-card:hover,
 .erp-metric-link:hover {
-  border-color: #b7c3d4;
+  border-color: color-mix(in srgb, var(--cp-brand-navy) 35%, var(--cp-border));
   box-shadow: var(--cp-shadow);
   text-decoration: none;
   transform: translateY(-1px);
@@ -666,7 +749,7 @@ dialog.cp-dialog {
   text-decoration: none;
 }
 .mgmt-module-card:hover {
-  border-color: #b7c3d4;
+  border-color: color-mix(in srgb, var(--cp-brand-navy) 35%, var(--cp-border));
   box-shadow: var(--cp-shadow);
   text-decoration: none;
 }
@@ -681,6 +764,12 @@ dialog.cp-dialog {
   border-radius: var(--cp-radius-sm);
   width: 100%;
   justify-content: center;
+}
+
+.cp-tab.is-active {
+  background: var(--cp-primary-soft);
+  color: var(--cp-primary);
+  box-shadow: inset 0 -2px 0 var(--cp-brand-gold);
 }
 
 @media (max-width: 900px) {

@@ -1,0 +1,38 @@
+---
+description: City Point ERP (Django) working practices - scoping, test selection, lint, reporting
+alwaysApply: true
+---
+
+# City Point ERP - Django working rule
+
+UI/UX design reviews: use the `citypoint-erp-ux` skill; this rule covers everyday Django tasks.
+
+## Scope
+- Start from the requested user journey; read its view, template, service and the closest tests first.
+- Reuse existing services, permission helpers (`user_has_permission`, `can_*`), templates and partials. Do not add parallel logic.
+- Keep the change focused. Do not reformat or refactor unrelated code; the working tree often holds other people's uncommitted work - never revert or stage it.
+
+## Tests
+- Run: `docker exec citypoint-dev-web-1 python manage.py test <explicit.labels> --keepdb`.
+  `--parallel` with `--keepdb` failed here (setUpClass errors); run serially. Restart the container when the operator portal must pick up URL/model/migration changes.
+- Local UI or workflow change: run the directly relevant tests first. Widen only when a shared dependency changed or a failure points outside the first scope.
+- Accounting, permissions, migrations or concurrent writes: also run the affected callers and test the specific risk (posting/balance, role access incl. unauthorized and direct POST, data integrity, overlapping transactions).
+- Write scenarios use the test database. Operator DB (`:3001`): read-only checks only.
+- Unrelated failures: report separately. Investigate only if there is evidence the change caused them (compare with a clean `git archive HEAD` baseline) or when asked.
+
+## Lint (Ruff, lint only)
+- Config: `pyproject.toml` (`py312`, matches `python:3.12-slim`); dev pin in `requirements-dev.txt` (`ruff==0.17.6`). Do not use `ruff format`, `--fix`, or reformat files.
+- One-time setup (PowerShell): `python -m venv .venv; .\.venv\Scripts\Activate.ps1; pip install -r requirements-dev.txt`
+- Routine tasks: run Ruff only on the `.py` files you created or edited in this task (explicit paths, venv active). If the task changed no `.py` files, skip Ruff and say so.
+```powershell
+python -m ruff check --force-exclude --no-fix "apps/x/a.py" "apps/y/b.py"
+```
+- Only when a review of all uncommitted Python changes is requested: check staged + unstaged + untracked `.py` files (deduped, deleted skipped, spaces OK, empty list exits 0):
+```powershell
+Push-Location (git rev-parse --show-toplevel); $f = @(git -c core.quotepath=off diff --name-only --diff-filter=d HEAD -- '*.py' 2>$null; git -c core.quotepath=off ls-files --others --exclude-standard -- '*.py' 2>$null) | Where-Object { $_ } | Sort-Object -Unique | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }; if ($f) { python -m ruff check --force-exclude --no-fix @f } else { 'Yoxlanacaq .py faylı yoxdur.' }; Pop-Location
+```
+- Fix findings introduced by the current task (in lines you added or changed). Do not fix pre-existing findings (older unused imports, `E702` in `artifacts/`, etc.); report them separately, with file and rule.
+
+## Reporting
+- Final report in Azerbaijani: what changed, which tests ran (exact labels, pass/fail), what remains unverified.
+- Code, comments and commit messages follow existing repo language. Commit/push only when asked.

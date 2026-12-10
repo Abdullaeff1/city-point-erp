@@ -81,6 +81,8 @@ class PermissionCatalogTests(TestCase):
         self.assertNotIn("lease.edit", ROLE_MATRIX[Role.SERVICE_DESK])
         self.assertNotIn("work_order.create", ROLE_MATRIX[Role.SERVICE_DESK])
         self.assertNotIn("procurement.approve", ROLE_MATRIX[Role.MANAGEMENT])
+        self.assertIn("space.edit", ROLE_MATRIX[Role.MANAGEMENT])
+        self.assertTrue(user_has_permission(mgmt, "space.edit"))
 
     def test_crm_dual_gate(self):
         sales = User.objects.create_user(

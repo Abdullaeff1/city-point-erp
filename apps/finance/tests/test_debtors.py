@@ -203,6 +203,19 @@ class DebtorsRegisterTests(TestCase):
         self.assertEqual(row["unresolved"][0]["invoice_code"], "INV-MIX-1")
         self.assertEqual(row["closing_rent"], Decimal("2000.00"))
 
+    def test_rent_or_deposit_with_parking_payment_remains_unallocated(self):
+        for source in (ChargeSource.RENT, ChargeSource.DEPOSIT):
+            invoice = _issued_invoice(
+                party=self.party, lease=self.lease, code=f"MIX-{source}",
+                issue_date=date(2026, 3, 1),
+                lines=[(source, source, Decimal("100")), (ChargeSource.PARKING, "Parking", Decimal("50"))],
+            )
+            Payment.objects.create(invoice=invoice, party=self.party, amount=150, paid_at=date(2026, 3, 5))
+        row = next(r for r in build_debtors_register(period="2026-03")["rows"] if r["company"] == self.company)
+        self.assertEqual(row["receipt_rent"], 0)
+        self.assertEqual(row["receipt_deposit"], 0)
+        self.assertEqual(sum(item["amount"] for item in row["unresolved"]), 300)
+
     def test_fully_paid_invoice_keeps_charge_and_receipt(self):
         inv = _issued_invoice(
             party=self.party,
@@ -286,11 +299,20 @@ class DebtorsRegisterTests(TestCase):
 
         mar = build_debtors_register(period="2026-03")
         row_mar = next(r for r in mar["rows"] if r["name"] == self.company.name)
-        # Opening should not include voided-by-end-of-Feb? void is March 5, so
-        # as of Feb 28 invoice still effective → opening in March includes 800
-        # until void day; for March period_end Mar 31 void removes from opening
-        # (effective check uses day_before for opening = Feb 28 — still effective)
         self.assertEqual(row_mar["opening_rent"], Decimal("800.00"))
+        self.assertEqual(row_mar["charge_rent"], Decimal("-800.00"))
+        self.assertEqual(row_mar["closing_rent"], 0)
+
+    def test_voided_draft_with_issue_date_never_creates_historical_debt(self):
+        inv = _issued_invoice(
+            party=self.party, lease=self.lease, code="VOID-DRAFT", issue_date=date(2026, 2, 8),
+            lines=[(ChargeSource.RENT, "İcarə", Decimal("800"))], status=InvoiceStatus.DRAFT,
+        )
+        void_invoice(inv, actor=self.accountant)
+        Invoice.objects.filter(pk=inv.pk).update(voided_at=timezone.make_aware(datetime(2026, 3, 4)))
+        for period in ("2026-02", "2026-03"):
+            row = next(r for r in build_debtors_register(period=period)["rows"] if r["company"] == self.company)
+            self.assertEqual((row["opening_rent"], row["charge_rent"], row["closing_rent"]), (0, 0, 0))
 
     def test_deposit_agreed_invoiced_received_distinct(self):
         inv = _issued_invoice(

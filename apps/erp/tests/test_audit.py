@@ -161,7 +161,7 @@ class AdminAuditLogTests(TestCase):
             self.client,
             resp,
             self.desk,
-            expected_url=reverse("erp:helpdesk_dashboard"),
+            expected_url=reverse("erp:supply_dashboard"),
             protected_markers=('id="audit-log"',),
         )
 
@@ -221,7 +221,7 @@ class AdminAuditLogTests(TestCase):
             self.client,
             start,
             self.desk,
-            expected_url=reverse("erp:helpdesk_dashboard"),
+            expected_url=reverse("erp:supply_dashboard"),
         )
         self.assertIsNone(self.client.session.get(SESSION_IMPERSONATOR_ID))
         denied = self.client.get(self.url)
@@ -230,6 +230,6 @@ class AdminAuditLogTests(TestCase):
             self.client,
             denied,
             self.desk,
-            expected_url=reverse("erp:helpdesk_dashboard"),
+            expected_url=reverse("erp:supply_dashboard"),
             protected_markers=('id="audit-log"',),
         )

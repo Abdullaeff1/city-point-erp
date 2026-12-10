@@ -1,0 +1,178 @@
+﻿{
+  "counts": {
+    "charges": 4,
+    "invoices": 2,
+    "invoice_lines": 5,
+    "payments": 0,
+    "journals": 0,
+    "journal_lines": 0,
+    "accounts": 22,
+    "periods": 6
+  },
+  "seed_charges": [
+    {
+      "id": 2,
+      "description": "Seed SC Sep",
+      "amount": "600.00",
+      "source": "service_charge",
+      "party_id": 1,
+      "party": null,
+      "invoice_id": 1,
+      "lease_id": 1,
+      "space_id": 1,
+      "period_start": "2026-09-01",
+      "period_end": "2026-09-30"
+    },
+    {
+      "id": 1,
+      "description": "Seed rent Sep",
+      "amount": "4500.00",
+      "source": "rent",
+      "party_id": 1,
+      "party": null,
+      "invoice_id": 1,
+      "lease_id": 1,
+      "space_id": 1,
+      "period_start": "2026-09-01",
+      "period_end": "2026-09-30"
+    }
+  ],
+  "invoices": [
+    {
+      "id": 1,
+      "code": "INV-1001",
+      "status": "issued",
+      "party_id": 1,
+      "party": null,
+      "total": "5100.00",
+      "issue_date": "2026-09-15",
+      "due_date": null,
+      "charges": [
+        {
+          "id": 2,
+          "description": "Seed SC Sep",
+          "amount": "600.00",
+          "source": "service_charge",
+          "lease_id": 1,
+          "space_id": 1
+        },
+        {
+          "id": 1,
+          "description": "Seed rent Sep",
+          "amount": "4500.00",
+          "source": "rent",
+          "lease_id": 1,
+          "space_id": 1
+        }
+      ],
+      "lines": [
+        {
+          "id": 1,
+          "description": "Seed SC Sep",
+          "amount": "600.00",
+          "charge_id": 2
+        },
+        {
+          "id": 2,
+          "description": "Seed rent Sep",
+          "amount": "4500.00",
+          "charge_id": 1
+        }
+      ],
+      "all_charges_are_seed": true,
+      "has_any_seed_charge": true,
+      "has_non_seed_charge": false
+    },
+    {
+      "id": 2,
+      "code": "INV-1002",
+      "status": "draft",
+      "party_id": 1,
+      "party": null,
+      "total": "13961.76",
+      "issue_date": "2026-11-12",
+      "due_date": "2026-12-12",
+      "charges": [
+        {
+          "id": 4,
+          "description": "Xidmət haqqı 2026-11 · LS-1001",
+          "amount": "1392.00",
+          "source": "service_charge",
+          "lease_id": 1,
+          "space_id": 1
+        },
+        {
+          "id": 3,
+          "description": "Kirayə 2026-11 · LS-1001",
+          "amount": "10440.00",
+          "source": "rent",
+          "lease_id": 1,
+          "space_id": 1
+        }
+      ],
+      "lines": [
+        {
+          "id": 3,
+          "description": "Xidmət haqqı 2026-11 · LS-1001",
+          "amount": "1392.00",
+          "charge_id": 4
+        },
+        {
+          "id": 4,
+          "description": "Kirayə 2026-11 · LS-1001",
+          "amount": "10440.00",
+          "charge_id": 3
+        },
+        {
+          "id": 5,
+          "description": "ƏDV 18%",
+          "amount": "2129.76",
+          "charge_id": null
+        }
+      ],
+      "all_charges_are_seed": false,
+      "has_any_seed_charge": false,
+      "has_non_seed_charge": true
+    }
+  ],
+  "payments": [],
+  "journals": [],
+  "demo_proc_markers": {
+    "purchase_requests": [],
+    "purchase_requests_code": [],
+    "purchase_orders_notes": [],
+    "purchase_orders_seed": []
+  },
+  "charge_description_groups": {
+    "Seed rent Sep": [
+      1
+    ],
+    "Seed SC Sep": [
+      2
+    ],
+    "Kirayə 2026-11 · LS-1001": [
+      3
+    ],
+    "Xidmət haqqı 2026-11 · LS-1001": [
+      4
+    ]
+  },
+  "finance_models": [],
+  "billing_models": [
+    "Charge",
+    "Invoice",
+    "InvoiceLine",
+    "Payment",
+    "SupplierInvoice",
+    "SupplierInvoiceLine",
+    "SupplierPayment",
+    "InvoicePaymentEvidence"
+  ],
+  "accounting_models": [
+    "Account",
+    "JournalEntry",
+    "JournalLine",
+    "AccountingPeriod"
+  ]
+}
+

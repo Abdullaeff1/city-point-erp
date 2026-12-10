@@ -2,7 +2,7 @@
 {% load i18n %}
 {% block heading %}{% translate "SLA hesabatı" %}{% endblock %}
 {% block back_trail %}
- · <a href="{% url 'erp:reports' %}">{% translate "Hesabatlar" %}</a>
+ {% if is_adminish %}· <a href="{% url 'erp:reports' %}">{% translate "Hesabatlar" %}</a>{% endif %}
 {% endblock %}
 {% block content %}
 <div class="mb-4 flex gap-2" style="flex-wrap:wrap;align-items:center;">

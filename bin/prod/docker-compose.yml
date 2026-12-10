@@ -17,10 +17,13 @@ services:
       dockerfile: bin/prod/Dockerfile
     env_file:
       - .env
+    environment:
+      PRIVATE_MEDIA_ROOT: /app/var/private_media
     ports:
       - "8000:8000"
     volumes:
       - citypoint_prod_media:/app/media
+      - citypoint_prod_private_media:/app/var/private_media
       - citypoint_prod_static:/app/staticfiles
     depends_on:
       - db
@@ -30,3 +33,4 @@ volumes:
   citypoint_prod_pgdata:
   citypoint_prod_media:
   citypoint_prod_static:
+  citypoint_prod_private_media:
